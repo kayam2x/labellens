@@ -231,6 +231,77 @@ def _hint(text, term):
     return _first(text)
 
 
+DOSE_RE = re.compile(r"\b\d+(\.\d+)?\s*(mg|mcg|g|mL|units?|mg/kg|mg/m2)\b", re.I)
+
+
+def validate(items: list[GoldItem], db: str) -> tuple[list[GoldItem], dict]:
+    """Automatic checks that each gold section actually supports the question. Failing items are dropped.
+
+    - every gold (set_id, section[, version]) exists and is non-empty
+    - G1/G2: the drug name is unambiguous (one label among the latest versions), the
+      answer_hint sentence (if any) occurs in the gold section, and the asked-about term occurs there
+    - G2 without a hint: the dosage section contains a dose amount (or a table, for table questions)
+    - G3: every gold section contains the compared term
+    - G5: fake drugs appear nowhere in the corpus; "boxed warning" items have no boxed warning
+      on any label with that drug name
+    """
+    by_set, secs, tables = load(db)
+    latest = {s: v[-1] for s, v in by_set.items()}
+    name_count = defaultdict(int)
+    for L in latest.values():
+        name_count[drug_name(L)] += 1
+    corpus_names = " ".join(f"{L['brand']} {L['generic']}".lower() for v in by_set.values() for L in v)
+    kept, dropped = [], defaultdict(int)
+
+    def text_of(gd):
+        if gd.get("version"):
+            return clean(secs.get((gd["set_id"], gd["version"]), {}).get(gd["section"], ""))
+        L = latest.get(gd["set_id"])
+        return clean(secs.get((gd["set_id"], L["version"]), {}).get(gd["section"], "")) if L else ""
+
+    for it in items:
+        ok, why = True, ""
+        texts = [text_of(gd) for gd in it.gold]
+        if it.answerable and (not texts or not all(texts)):
+            ok, why = False, "missing_gold_section"
+        elif it.category in ("G1", "G2"):
+            low = texts[0].lower()
+            m = re.search(r"(?:interaction with|warn about) ([a-z\-]+)\?$", it.question)
+            if any(name_count[d] != 1 for d in it.drugs):
+                ok, why = False, "ambiguous_drug"
+            elif it.answer_hint and it.answer_hint.lower() not in low:
+                ok, why = False, "hint_not_in_section"
+            elif m and m.group(1) not in low:
+                ok, why = False, "term_not_in_section"
+            elif it.category == "G2" and "dosing table" in it.question:
+                gd = it.gold[0]
+                if not tables.get(f"{gd['set_id']}:{latest[gd['set_id']]['version']}:{gd['section']}"):
+                    ok, why = False, "no_table"
+            elif it.category == "G2" and not it.answer_hint and not DOSE_RE.search(texts[0]):
+                ok, why = False, "no_dose_amount"
+            elif it.category == "G2" and it.answer_hint and "adjusted" in it.question:
+                kw = "renal" if "renal" in it.question else "hepatic"
+                if kw not in it.answer_hint.lower():
+                    ok, why = False, "hint_off_topic"
+        elif it.category == "G3":
+            m = re.search(r"mention ([a-z\-]+) in their", it.question)
+            if m and not all(m.group(1) in t.lower() for t in texts):
+                ok, why = False, "term_not_in_all_sections"
+        elif it.category == "G5":
+            fake = next((f for f in FAKE_DRUGS if f in it.question), None)
+            if fake and fake.lower() in corpus_names:
+                ok, why = False, "fake_drug_exists"
+            elif "boxed warning" in it.question and it.drugs:
+                d = it.drugs[0]
+                if any(drug_name(L) == d and clean(secs[(s, L["version"])].get(BOXED, "")) for s, L in latest.items()):
+                    ok, why = False, "has_boxed_warning"
+        if ok:
+            kept.append(it)
+        else:
+            dropped[why] += 1
+    return kept, dict(dropped)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default="data/labellens.db")
@@ -238,7 +309,17 @@ def main(argv=None):
     ap.add_argument("--total", type=int, default=60)
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args(argv)
-    items = generate(a.db, a.total, a.seed)
+    # Over-generate, validate, then trim each category back to total/5.
+    per = max(1, a.total // 5)
+    items, dropped = validate(generate(a.db, a.total * 3, a.seed), a.db)
+    counts = defaultdict(int)
+    trimmed = []
+    for it in items:
+        if counts[it.category] < per:
+            counts[it.category] += 1
+            trimmed.append(it)
+    items = trimmed
+    print(f"validation dropped {sum(dropped.values())}: {dropped}")
     if Path(a.out).exists():
         hand = [i for i in load_golden(a.out) if i.source == "hand" or i.reviewed]
         ids = {i.id for i in hand}

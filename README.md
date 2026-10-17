@@ -39,15 +39,15 @@ make test
 
 Offline mode: `LABELLENS_MODELS=fake LABELLENS_LLM=stub`. Use Ollama with `LABELLENS_LLM=ollama:<model>`.
 
-## Results (placeholder)
+## Results (500 real Rx labels, stand-in models)
 
-These numbers come from 3 synthetic fixture labels with stand-in models, so they only show that the pipeline runs. They are not real benchmark numbers.
+240 auto-validated golden questions over 500 real openFDA Rx labels. BM25 is real; dense and rerank use hashing stand-ins because the HF weight CDN was blocked in the build sandbox, and G4 is empty because DailyMed (version history) was blocked. See `evals/results.md` for details and answer-level metrics.
 
-| Mode | Recall@8 | MRR |
-|---|---|---|
-| dense | 88.9 | 100.0 |
-| bm25 | 88.9 | 88.9 |
-| hybrid | 88.9 | 100.0 |
-| hybrid + rerank | 88.9 | 94.4 |
+| Mode | Recall@8 | MRR | G1 | G2 | G3 | G4 | p50 ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| dense | 38.5 | 26.5 | 51.7 | 45.0 | 18.9 | - | 91.8 | 108.4 |
+| bm25 | 68.1 | 59.4 | 91.7 | 73.3 | 39.4 | - | 22.0 | 29.3 |
+| hybrid | 56.1 | 46.5 | 75.0 | 61.7 | 31.7 | - | 95.1 | 122.6 |
+| hybrid_rerank | 58.5 | 42.1 | 70.0 | 68.3 | 37.2 | - | 96.5 | 115.4 |
 
-Rerun `make ingest index golden eval` with real data and models to replace this table.
+Rerun `LABELLENS_MODELS=real make index eval` with open internet to get real dense/rerank numbers.

@@ -18,3 +18,8 @@
 - Spec target is 300 items (60 per category). Run `--total 300` on the full data, then spot-check and set `reviewed:true`.
 - Qdrant prints a harmless `__del__` ImportError when the interpreter shuts down.
 - No good pip library covered label-specific golden generation. Ragas' testset generator needs an LLM, so the templates are the offline default. Metrics are about 40 lines, so I didn't add a dependency like ranx for them.
+
+## Real data run (2026-10-17)
+- 500 real Rx labels ingested from the openFDA API (no paging bugs hit). 33,539 chunks.
+- `evals.generate` now over-generates 3x and runs `validate()` (drops items whose gold section is missing or lacks the answer, ambiguous drug names, bad G5s). 240 items: G1/G2/G3/G5 = 60 each, G4 = 0.
+- Blocked: HF weight CDN (stand-in models used), DailyMed (no G4), Ollama (StubLLM). See evals/results.md.
