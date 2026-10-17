@@ -1,0 +1,70 @@
+import type { AskEvent, AskResponse, DiffResponse, LabelDoc, MetricsResponse } from "./types";
+import { mockAsk, mockDiff, mockLabels, mockMetrics } from "./mock";
+
+export const API_MODE = (process.env.NEXT_PUBLIC_LABELLENS_API ?? "mock") === "live" ? "live" : "mock";
+const BASE = (process.env.NEXT_PUBLIC_LABELLENS_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+async function getJSON<T>(path: string): Promise<T> {
+  const r = await fetch(BASE + path, { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText} on ${path}`);
+  return r.json() as Promise<T>;
+}
+
+/** Streams /ask as typed events. Live mode parses SSE from a POST body. */
+export async function* ask(question: string, filters?: Record<string, string>): AsyncGenerator<AskEvent> {
+  if (API_MODE === "mock") { yield* mockAsk(question); return; }
+  const r = await fetch(BASE + "/ask", {
+    method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ question, filters, stream: true }),
+  });
+  if (!r.ok || !r.body) { yield { type: "error", error: `HTTP ${r.status}` }; return; }
+  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.search(/\r?\n\r?\n/)) !== -1) {
+      const raw = buf.slice(0, idx); buf = buf.slice(idx).replace(/^\r?\n\r?\n/, "");
+      const ev = parseSSE(raw); if (ev) yield ev;
+    }
+  }
+}
+
+export function parseSSE(raw: string): AskEvent | null {
+  let event = "message"; const data: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+  }
+  if (!data.length) return null;
+  let payload: any; try { payload = JSON.parse(data.join("\n")); } catch { payload = data.join("\n"); }
+  switch (event) {
+    case "token": return { type: "token", text: typeof payload === "string" ? payload : payload.text ?? "" };
+    case "answer": return { type: "answer", answer: payload.answer ?? "", abstained: !!payload.abstained };
+    case "citations": return { type: "citations", citations: Array.isArray(payload) ? payload : payload.citations ?? [] };
+    case "done": return { type: "done", response: (payload.response ?? payload) as AskResponse };
+    case "error": return { type: "error", error: payload.error ?? String(payload), detail: payload.detail };
+    default: return null;
+  }
+}
+
+export async function getLabel(setId: string, version?: string | number): Promise<LabelDoc> {
+  if (API_MODE === "mock") {
+    const l = mockLabels[setId]; if (!l) throw new Error("Label not found"); return l;
+  }
+  return getJSON(`/label/${encodeURIComponent(setId)}${version != null ? `?version=${version}` : ""}`);
+}
+
+export async function getDiff(setId: string, from?: string, to?: string): Promise<DiffResponse> {
+  if (API_MODE === "mock") return mockDiff;
+  const q = new URLSearchParams(); if (from) q.set("from", from); if (to) q.set("to", to);
+  return getJSON(`/diff/${encodeURIComponent(setId)}${q.size ? "?" + q : ""}`);
+}
+
+export async function getMetrics(): Promise<MetricsResponse> {
+  if (API_MODE === "mock") return mockMetrics;
+  return getJSON("/metrics");
+}
+
+export const DEMO_SET_ID = Object.keys(mockLabels)[0];

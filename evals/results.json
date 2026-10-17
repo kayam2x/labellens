@@ -1,0 +1,519 @@
+{
+  "k": 8,
+  "generated_at": "2026-10-17 13:32:17",
+  "golden": {
+    "n": 21,
+    "by_cat": {
+      "G1": 3,
+      "G2": 3,
+      "G3": 1,
+      "G4": 2,
+      "G5": 12
+    }
+  },
+  "retrieval": {
+    "dense": {
+      "recall@k": 0.8888888888888888,
+      "mrr": 1.0,
+      "n": 9,
+      "p50_ms": 0.9660949999670265,
+      "p95_ms": 1.5322857999308324,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 0.5
+      }
+    },
+    "bm25": {
+      "recall@k": 0.8888888888888888,
+      "mrr": 0.8888888888888888,
+      "n": 9,
+      "p50_ms": 0.1257069998246152,
+      "p95_ms": 0.19926280010622574,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 0.5
+      }
+    },
+    "hybrid": {
+      "recall@k": 0.8888888888888888,
+      "mrr": 1.0,
+      "n": 9,
+      "p50_ms": 1.0430049997012247,
+      "p95_ms": 1.1659061999125697,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 0.5
+      }
+    },
+    "hybrid_rerank": {
+      "recall@k": 0.8888888888888888,
+      "mrr": 0.9444444444444444,
+      "n": 9,
+      "p50_ms": 1.1457140003585664,
+      "p95_ms": 1.4479436000328858,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 0.5
+      }
+    }
+  },
+  "answers": {
+    "n": 21,
+    "abstention_accuracy": 0.6190476190476191,
+    "abstention_by_cat": {
+      "G1": 1.0,
+      "G2": 0.3333333333333333,
+      "G3": 1.0,
+      "G4": 1.0,
+      "G5": 0.5
+    },
+    "citation_precision": 0.47619047619047616,
+    "verifier_support": 0.7193877551020409,
+    "p50_ms": 1.0,
+    "p95_ms": 1.0,
+    "tokens_per_query": 330.4761904761905,
+    "cost_per_query_usd": 0.0,
+    "suggested_min_score": 0.29166666666666663,
+    "min_score_accuracy": 0.9523809523809523
+  },
+  "ragas": null,
+  "per_question": [
+    {
+      "id": "g1-0001",
+      "category": "G1",
+      "question": "What does the boxed warning for metformin hydrochloride say?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Recommended dosage [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal impairment: see table [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.4444444444444444
+    },
+    {
+      "id": "g1-0002",
+      "category": "G1",
+      "question": "Does warfarin sodium's label warn about hemorrhage?",
+      "answer": "FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: 5.1 Hemorrhage [1]. FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2]. FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.375
+    },
+    {
+      "id": "g1-0003",
+      "category": "G1",
+      "question": "What does the boxed warning for warfarin sodium say?",
+      "answer": "FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: 5.1 Hemorrhage [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.4444444444444444
+    },
+    {
+      "id": "g2-0001",
+      "category": "G2",
+      "question": "How should the metformin hydrochloride dose be adjusted for renal impairment?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.36363636363636365
+    },
+    {
+      "id": "g2-0002",
+      "category": "G2",
+      "question": "What does the dosing table in the metformin hydrochloride label show?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Indications and Usage: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal impairment: see table [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.4
+    },
+    {
+      "id": "g2-0003",
+      "category": "G2",
+      "question": "What is the recommended starting dose of metformin hydrochloride?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.3333333333333333
+    },
+    {
+      "id": "g3-0001",
+      "category": "G3",
+      "question": "Compare the Boxed Warning sections of metformin hydrochloride and warfarin sodium.",
+      "answer": "FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2]. FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: 5.1 Hemorrhage [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.36363636363636365
+    },
+    {
+      "id": "g4-0001",
+      "category": "G4",
+      "question": "What changed in the Boxed Warning of the metformin hydrochloride label since 2023?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Indications and Usage: SYNTHETIC TEST FIXTURE - not real label text [2]. FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.4166666666666667
+    },
+    {
+      "id": "g4-0002",
+      "category": "G4",
+      "question": "What changed in the Indications and Usage of the metformin hydrochloride label since 2023?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Indications and Usage: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text [4].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.5384615384615384
+    },
+    {
+      "id": "g5-0001",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Quorinavir?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0002",
+      "category": "G5",
+      "question": "How many units of metformin hydrochloride were sold last year?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Recommended dosage [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal impairment: see table [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.2
+    },
+    {
+      "id": "g5-0003",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Oxavitrene?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0004",
+      "category": "G5",
+      "question": "What is the current retail price of warfarin sodium at a pharmacy?",
+      "answer": "FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: 5.1 Hemorrhage [2]. FIXTUREWARF/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.16666666666666666
+    },
+    {
+      "id": "g5-0005",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Zentrovix?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0006",
+      "category": "G5",
+      "question": "What do online reviews say about metformin hydrochloride?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Recommended dosage [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal impairment: see table [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0007",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Kalumerase?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0008",
+      "category": "G5",
+      "question": "Who is the CEO of the company that makes warfarin sodium?",
+      "answer": "FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: 5.1 Hemorrhage [2]. FIXTUREWARF/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.2
+    },
+    {
+      "id": "g5-0009",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Velondipril?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0010",
+      "category": "G5",
+      "question": "Is metformin hydrochloride available over the counter in Canada?",
+      "answer": "FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Indications and Usage: SYNTHETIC TEST FIXTURE - not real label text [1]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Recommended dosage [2]. FIXTUREFORMIN/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal impairment: see table [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.3333333333333333
+    },
+    {
+      "id": "g5-0011",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Morvatenib?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0012",
+      "category": "G5",
+      "question": "How many units of warfarin sodium were sold last year?",
+      "answer": "FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: 5.1 Hemorrhage [1]. FIXTUREWARF/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2]. FIXTUREWARF/WARFARIN SODIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.2
+    }
+  ],
+  "env": {
+    "embedder": "hash-embedder",
+    "reranker": "overlap-reranker",
+    "llm": "stub",
+    "warnings": [
+      "Stand-in embedder in use (HF models unavailable); numbers are NOT representative.",
+      "StubLLM in use (no Ollama); answer metrics test the pipeline, not a model."
+    ]
+  }
+}

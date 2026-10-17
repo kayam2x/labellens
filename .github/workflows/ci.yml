@@ -1,0 +1,39 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    env:
+      LABELLENS_MODELS: fake   # offline stand-ins; no HF downloads in CI
+      LABELLENS_LLM: stub
+      PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -e ".[dev]"
+      - run: make test
+      - name: Eval smoke run on fixture DB + gate
+        run: |
+          python - <<'PY'
+          import sys; sys.path[:0] = ["tests", "src"]
+          from pathlib import Path
+          from test_retrieve import make_db
+          from labellens.index import build_index
+          Path("ci").mkdir(exist_ok=True)
+          build_index(str(make_db(Path("ci/fx.db"))), "ci/index")
+          PY
+          python -m evals.generate --db ci/fx.db --out ci/golden.jsonl --total 30
+          GATE=""; [ -f evals/baseline_ci.json ] && GATE="--gate evals/baseline_ci.json"
+          python -m evals.run --golden ci/golden.jsonl --index ci/index --llm stub --out ci $GATE
+      - uses: actions/upload-artifact@v4
+        with: { name: eval-results, path: ci/results.md }
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck

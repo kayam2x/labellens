@@ -1,0 +1,99 @@
+[
+ {
+  "set_id": "rt-atorva",
+  "version": "1",
+  "effective_time": "20220101",
+  "brand": "LIPIDFIX",
+  "generic": "ATORVASTATIN CALCIUM",
+  "sections": {
+   "43685-7": "SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses. 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+   "34073-7": "SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+   "34068-7": "SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily."
+  }
+ },
+ {
+  "set_id": "rt-simva",
+  "version": "3",
+  "effective_time": "20210601",
+  "brand": "SIMVAFIX",
+  "generic": "SIMVASTATIN",
+  "sections": {
+   "43685-7": "SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain. 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+   "34073-7": "SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+  }
+ },
+ {
+  "set_id": "rt-warf",
+  "version": "5",
+  "effective_time": "20220315",
+  "brand": "WARFIX",
+  "generic": "WARFARIN SODIUM",
+  "sections": {
+   "34066-1": "SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+   "34073-7": "SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin. 7.2 Botanicals Garlic and ginkgo may potentiate effects."
+  }
+ },
+ {
+  "set_id": "rt-metf",
+  "version": "1",
+  "effective_time": "20230101",
+  "brand": "METFIX",
+  "generic": "METFORMIN HYDROCHLORIDE",
+  "sections": {
+   "34066-1": "SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis.",
+   "34068-7": "SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION 2.1 Adult Dosage Starting dose 500 mg twice daily. 2.2 Renal Impairment See table for eGFR-based dosing."
+  },
+  "tables": {
+   "34068-7": [
+    [
+     "eGFR (mL/min/1.73 m2)",
+     "Recommendation"
+    ],
+    [
+     "below 30",
+     "Contraindicated"
+    ],
+    [
+     "30 to 45",
+     "Do not initiate; max 1000 mg per day"
+    ],
+    [
+     "above 45",
+     "No adjustment"
+    ]
+   ]
+  }
+ },
+ {
+  "set_id": "rt-metf",
+  "version": "2",
+  "effective_time": "20240601",
+  "brand": "METFIX",
+  "generic": "METFORMIN HYDROCHLORIDE",
+  "sections": {
+   "34066-1": "SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+   "34068-7": "SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION 2.1 Adult Dosage Starting dose 500 mg twice daily. 2.2 Renal Impairment See table for eGFR-based dosing.",
+   "34070-3": "SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2)."
+  },
+  "tables": {
+   "34068-7": [
+    [
+     "eGFR (mL/min/1.73 m2)",
+     "Recommendation"
+    ],
+    [
+     "below 30",
+     "Contraindicated"
+    ],
+    [
+     "30 to 45",
+     "Do not initiate; max 1000 mg per day"
+    ],
+    [
+     "above 45",
+     "No adjustment"
+    ]
+   ]
+  }
+ }
+]

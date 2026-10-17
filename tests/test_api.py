@@ -1,0 +1,68 @@
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from labellens.answer import Answerer, StubLLM
+from labellens.api import create_app
+from test_answer import fake_retrieve
+
+FIX = Path(__file__).parent / "fixtures" / "sample_labels.json"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    from labellens.ingest import connect, ingest_records
+    db = tmp_path / "t.db"
+    con = connect(db)
+    data = json.loads(FIX.read_text())
+    ingest_records(con, data["results"])
+    con.commit(); con.close()
+    monkeypatch.setenv("LABELLENS_DB", str(db))
+    return TestClient(create_app(Answerer(llm=StubLLM(), retrieve_fn=fake_retrieve)))
+
+
+def parse_sse(text):
+    out, ev = [], None
+    for line in text.splitlines():
+        if line.startswith("event:"):
+            ev = line[6:].strip()
+        elif line.startswith("data:"):
+            out.append((ev, json.loads(line[5:].strip())))
+    return out
+
+
+def test_ask_sse(client):
+    r = client.post("/ask", json={"question": "Does warfarin interact with fluconazole?"})
+    assert r.status_code == 200 and "text/event-stream" in r.headers["content-type"]
+    evs = parse_sse(r.text)
+    kinds = [e for e, _ in evs]
+    assert "token" in kinds and kinds[-3:] == ["answer", "citations", "done"]
+    done = evs[-1][1]
+    assert not done["abstained"] and done["citations"][0]["set_id"] == "fx-warfarin"
+
+
+def test_ask_json(client):
+    r = client.post("/ask", json={"question": "warfarin fluconazole", "stream": False})
+    assert r.status_code == 200 and set(r.json()) >= {"answer", "citations", "abstained", "latency_ms", "tokens"}
+
+
+def test_ask_validation(client):
+    assert client.post("/ask", json={"question": ""}).status_code == 422
+
+
+def test_label_and_diff(client):
+    r = client.get("/label/fx-metformin")
+    assert r.status_code == 200
+    lab = r.json()
+    assert len(lab["versions"]) == 2 and lab["sections"]
+    d = client.get("/diff/fx-metformin").json()
+    assert d["from"] != d["to"] and d["sections"]
+    assert client.get("/label/nope").status_code == 404
+
+
+def test_metrics(client):
+    client.post("/ask", json={"question": "warfarin fluconazole", "stream": False})
+    m = client.get("/metrics").json()
+    assert m["runtime"]["queries"] == 1 and "evals" in m

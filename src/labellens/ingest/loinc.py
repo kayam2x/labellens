@@ -1,0 +1,61 @@
+"""openFDA label field name -> SPL LOINC section code + canonical title.
+
+openFDA's JSON flattens SPL sections into named fields; each name maps 1:1 to
+the SPL section LOINC code it was derived from. Section identity in LabelLens is
+the LOINC code, never the free-text heading.
+"""
+
+FIELD_TO_LOINC: dict[str, tuple[str, str]] = {
+    "boxed_warning": ("34066-1", "Boxed Warning"),
+    "recent_major_changes": ("43683-2", "Recent Major Changes"),
+    "indications_and_usage": ("34067-9", "Indications and Usage"),
+    "dosage_and_administration": ("34068-7", "Dosage and Administration"),
+    "dosage_forms_and_strengths": ("43678-2", "Dosage Forms and Strengths"),
+    "contraindications": ("34070-3", "Contraindications"),
+    "warnings_and_cautions": ("43685-7", "Warnings and Precautions"),
+    "warnings": ("34071-1", "Warnings"),
+    "precautions": ("42232-9", "Precautions"),
+    "general_precautions": ("34072-5", "General Precautions"),
+    "information_for_patients": ("34076-0", "Information for Patients"),
+    "laboratory_tests": ("34075-5", "Laboratory Tests"),
+    "adverse_reactions": ("34084-4", "Adverse Reactions"),
+    "drug_interactions": ("34073-7", "Drug Interactions"),
+    "drug_and_or_laboratory_test_interactions": ("34074-3", "Drug/Laboratory Test Interactions"),
+    "use_in_specific_populations": ("43684-0", "Use in Specific Populations"),
+    "pregnancy": ("42228-7", "Pregnancy"),
+    "teratogenic_effects": ("34077-8", "Teratogenic Effects"),
+    "nonteratogenic_effects": ("34078-6", "Nonteratogenic Effects"),
+    "labor_and_delivery": ("34079-4", "Labor and Delivery"),
+    "nursing_mothers": ("34080-2", "Nursing Mothers"),
+    "lactation": ("77290-5", "Lactation"),
+    "females_and_males_of_reproductive_potential": ("77291-3", "Females and Males of Reproductive Potential"),
+    "pediatric_use": ("34081-0", "Pediatric Use"),
+    "geriatric_use": ("34082-8", "Geriatric Use"),
+    "drug_abuse_and_dependence": ("42227-9", "Drug Abuse and Dependence"),
+    "controlled_substance": ("34085-1", "Controlled Substance"),
+    "abuse": ("34086-9", "Abuse"),
+    "dependence": ("34087-7", "Dependence"),
+    "overdosage": ("34088-5", "Overdosage"),
+    "description": ("34089-3", "Description"),
+    "clinical_pharmacology": ("34090-1", "Clinical Pharmacology"),
+    "mechanism_of_action": ("43679-0", "Mechanism of Action"),
+    "pharmacodynamics": ("43681-6", "Pharmacodynamics"),
+    "pharmacokinetics": ("43682-4", "Pharmacokinetics"),
+    "pharmacogenomics": ("66106-6", "Pharmacogenomics"),
+    "microbiology": ("49489-8", "Microbiology"),
+    "nonclinical_toxicology": ("43680-8", "Nonclinical Toxicology"),
+    "carcinogenesis_and_mutagenesis_and_impairment_of_fertility": ("34083-6", "Carcinogenesis, Mutagenesis, Impairment of Fertility"),
+    "animal_pharmacology_and_or_toxicology": ("34091-9", "Animal Pharmacology and/or Toxicology"),
+    "clinical_studies": ("34092-7", "Clinical Studies"),
+    "references": ("34093-5", "References"),
+    "how_supplied": ("34069-5", "How Supplied"),
+    "storage_and_handling": ("44425-7", "Storage and Handling"),
+    "patient_medication_information": ("68498-5", "Patient Medication Information"),
+    "spl_medguide": ("42231-1", "Medication Guide"),
+    "spl_patient_package_insert": ("42230-3", "Patient Package Insert"),
+    "instructions_for_use": ("59845-8", "Instructions for Use"),
+    "package_label_principal_display_panel": ("51945-4", "Package Label - Principal Display Panel"),
+    "spl_unclassified_section": ("42229-5", "SPL Unclassified Section"),
+}
+
+LOINC_TO_TITLE = {code: title for code, title in FIELD_TO_LOINC.values()}

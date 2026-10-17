@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "labellens"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    # ingest
+    "requests>=2.31",
+    "lxml>=5.0",
+    "ijson>=3.2",
+    # answer + api
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "sse-starlette>=2.0",
+    # index + retrieve
+    "bm25s>=0.2",
+    "qdrant-client>=1.9",
+    "sentence-transformers>=3.0",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+nli = ["sentence-transformers>=3.0"]
+# evals (optional Ragas faithfulness/relevancy)
+evals = ["ragas>=0.2"]
+
+[project.scripts]
+labellens-ingest = "labellens.ingest.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+# evals/ is run in place via `python -m evals.run` (repo root on sys.path)
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]

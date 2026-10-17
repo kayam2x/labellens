@@ -1,0 +1,14 @@
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+.next/
+web/.next/
+.cache/
+models/
+.hf_cache/
+huggingface/
+*.safetensors
+.env

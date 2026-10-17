@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* Clinical-clean: paper, ink, one pharmacy-teal accent, highlighter amber for cited spans. */
+:root {
+  --background: oklch(0.985 0.004 95);
+  --surface: oklch(0.965 0.006 95);
+  --surface-2: oklch(0.94 0.008 95);
+  --foreground: oklch(0.22 0.012 250);
+  --muted: oklch(0.47 0.012 250);
+  --border: oklch(0.89 0.008 95);
+  --accent: oklch(0.47 0.085 195);
+  --accent-fg: oklch(0.985 0.004 95);
+  --accent-soft: oklch(0.93 0.03 195);
+  --mark: oklch(0.91 0.11 95);
+  --danger: oklch(0.52 0.16 28);
+  --danger-soft: oklch(0.95 0.03 28);
+  --ok: oklch(0.5 0.11 150);
+  --ins: oklch(0.93 0.05 150);
+  --del: oklch(0.94 0.04 28);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.18 0.008 250);
+    --surface: oklch(0.21 0.009 250);
+    --surface-2: oklch(0.25 0.01 250);
+    --foreground: oklch(0.94 0.005 95);
+    --muted: oklch(0.72 0.01 250);
+    --border: oklch(0.3 0.01 250);
+    --accent: oklch(0.74 0.09 195);
+    --accent-fg: oklch(0.18 0.008 250);
+    --accent-soft: oklch(0.3 0.04 195);
+    --mark: oklch(0.45 0.09 95);
+    --danger: oklch(0.72 0.14 28);
+    --danger-soft: oklch(0.28 0.05 28);
+    --ok: oklch(0.75 0.11 150);
+    --ins: oklch(0.32 0.06 150);
+    --del: oklch(0.32 0.06 28);
+  }
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-mark: var(--mark);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-ins: var(--ins);
+  --color-del: var(--del);
+  --font-sans: "IBM Plex Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+html, body { background: var(--background); color: var(--foreground); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.tabular { font-variant-numeric: tabular-nums; }
+mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
