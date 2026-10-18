@@ -45,20 +45,38 @@ class Index:
 
     # ---- dense ----
     def dense_search(self, query: str, mask: np.ndarray | None, n: int) -> list[tuple[int, float]]:
-        from qdrant_client import models as qm
-
         if not self.chunks:
             return []
         qv = self.embedder.encode_query(query).tolist()
-        flt = None
         if mask is not None:
-            ids = np.nonzero(mask)[0].tolist()
-            if not ids:
+            if not mask.any():
                 return []
-            if len(ids) < len(self.chunks):
-                flt = qm.Filter(must=[qm.HasIdCondition(has_id=ids)])
-        res = self.qdrant.query_points(COLLECTION, query=qv, query_filter=flt, limit=n).points
+            if not mask.all():
+                # Filtered search: local-mode Qdrant evaluates HasIdCondition in pure Python
+                # (O(points x ids) per query; minutes per query at 40k chunks once older label
+                # versions are indexed). Do exact cosine search in numpy over the cached matrix.
+                vecs = self._vectors()
+                sims = vecs @ np.asarray(qv, dtype=np.float32)
+                sims = np.where(mask, sims, -np.inf)
+                order = np.argsort(-sims)[:n]
+                return [(int(i), float(sims[i])) for i in order if np.isfinite(sims[i])]
+        res = self.qdrant.query_points(COLLECTION, query=qv, limit=n).points
         return [(int(p.id), float(p.score)) for p in res]
+
+    def _vectors(self) -> np.ndarray:
+        """All chunk vectors as a (n_chunks, dim) float32 matrix, read once from Qdrant."""
+        if getattr(self, "_vec_cache", None) is None:
+            mat = np.zeros((len(self.chunks), self.embedder.dim), dtype=np.float32)
+            offset = None
+            while True:
+                pts, offset = self.qdrant.scroll(COLLECTION, limit=2048, offset=offset,
+                                                 with_vectors=True, with_payload=False)
+                for p in pts:
+                    mat[int(p.id)] = p.vector
+                if offset is None:
+                    break
+            self._vec_cache = mat
+        return self._vec_cache
 
 
 def build_index(db_path: str = DEFAULT_DB, index_dir: str | Path = DEFAULT_INDEX_DIR,

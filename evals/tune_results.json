@@ -1,0 +1,70 @@
+{
+  "llm": "ollama:qwen2.5:3b",
+  "embedder": "BAAI/bge-small-en-v1.5",
+  "n": 100,
+  "n_tune": 50,
+  "n_test": 50,
+  "chosen": {
+    "LABELLENS_MIN_SCORE": null,
+    "LABELLENS_SUPPORT_THRESHOLD": 0.0,
+    "max_drop_rate": 0.75
+  },
+  "tune": {
+    "n": 50,
+    "abstention_accuracy": 0.68,
+    "balanced_accuracy": 0.6,
+    "answer_rate_answerable": 0.2,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": 0.5416666666666666,
+    "n_answered": 4,
+    "by_cat": {
+      "G1": 0.4,
+      "G2": 0.0,
+      "G3": 0.2,
+      "G4": 0.2,
+      "G5": 1.0
+    }
+  },
+  "test": {
+    "n": 50,
+    "abstention_accuracy": 0.72,
+    "balanced_accuracy": 0.65,
+    "answer_rate_answerable": 0.3,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": 0.5555555555555555,
+    "n_answered": 6,
+    "by_cat": {
+      "G1": 0.2,
+      "G2": 0.4,
+      "G3": 0.4,
+      "G4": 0.2,
+      "G5": 1.0
+    }
+  },
+  "test_defaults": {
+    "n": 50,
+    "abstention_accuracy": 0.7,
+    "balanced_accuracy": 0.625,
+    "answer_rate_answerable": 0.25,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": 0.6666666666666666,
+    "n_answered": 5,
+    "by_cat": {
+      "G1": 0.2,
+      "G2": 0.4,
+      "G3": 0.4,
+      "G4": 0.0,
+      "G5": 1.0
+    }
+  },
+  "latency_ms": {
+    "p50": 80524.5,
+    "p95": 137511.69999999998
+  },
+  "tokens_per_query": 3430.52,
+  "verifier_support_raw": 0.22172619047619047,
+  "not_found_rate": {
+    "answerable": 0.325,
+    "G5": 0.8833333333333333
+  }
+}

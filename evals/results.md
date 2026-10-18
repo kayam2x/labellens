@@ -1,41 +1,45 @@
 # LabelLens eval results
 
-Golden set: 240 questions {'G1': 60, 'G2': 60, 'G3': 60, 'G4': 0, 'G5': 60}. Embedder: `hash-embedder`, reranker: `overlap-reranker`, LLM: `stub`.
-
-> Stand-in embedder in use (HF models unavailable); numbers are NOT representative.
-> StubLLM in use (no Ollama); answer metrics test the pipeline, not a model.
-
-## Blockers in this run (2026-10-17)
-
-- **Real models not used.** huggingface.co is reachable, but the weight CDNs it redirects to (`us.aws.cdn.hf.co`, `cas-bridge.xethub.hf.co`) are blocked by the sandbox proxy, so `bge-small-en-v1.5` and `bge-reranker-base` could not download. Dense and rerank rows use the hashing stand-ins. BM25 is unaffected and is the only fully real baseline here.
-- **No G4 questions.** dailymed.nlm.nih.gov is blocked, and openFDA only serves the latest version of each label, so there is no version history to diff.
-- **No Ollama.** ollama.com and registry.ollama.ai are blocked. Answer metrics use StubLLM, so they test the pipeline, not a model.
-- Golden set: generated from the 500 real labels at 3x the target, then auto-validated (gold section exists and contains the hint/term, drug name maps to exactly one label, G5 fake drugs absent and "no boxed warning" claims true). 165 items dropped, all for ambiguous drug names. Not hand-reviewed yet.
-
-To finish on a machine with open internet: `make index` with `LABELLENS_MODELS=real`, then `make eval`.
+Golden set: 300 questions {'G1': 60, 'G2': 60, 'G3': 60, 'G4': 60, 'G5': 60}. Embedder: `BAAI/bge-small-en-v1.5`, reranker: `BAAI/bge-reranker-base`, LLM for answers: `ollama:qwen2.5:3b` (section below).
 
 ## Retrieval baselines (answerable questions)
 
 | Mode | Recall@8 | MRR | G1 | G2 | G3 | G4 | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|
-| dense | 38.5 | 26.5 | 51.7 | 45.0 | 18.9 | - | 91.8 | 108.4 |
-| bm25 | 68.1 | 59.4 | 91.7 | 73.3 | 39.4 | - | 22.0 | 29.3 |
-| hybrid | 56.1 | 46.5 | 75.0 | 61.7 | 31.7 | - | 95.1 | 122.6 |
-| hybrid_rerank | 58.5 | 42.1 | 70.0 | 68.3 | 37.2 | - | 96.5 | 115.4 |
+| dense | 59.5 | 53.7 | 88.3 | 93.3 | 45.6 | 10.8 | 70.2 | 149.6 |
+| bm25 | 54.3 | 47.8 | 93.3 | 75.0 | 38.9 | 10.0 | 15.9 | 25.9 |
+| hybrid | 59.4 | 54.7 | 88.3 | 88.3 | 46.7 | 14.2 | 71.9 | 149.7 |
+| hybrid_rerank | 69.3 | 65.8 | 100.0 | 100.0 | 62.2 | 15.0 | 15068.5 | 19875.2 |
 
-## End-to-end (hybrid_rerank + answer)
+## End-to-end answers (hybrid_rerank + qwen2.5:3b via Ollama, CPU)
 
-| Metric | Value |
-|---|---|
-| Abstention accuracy | 72.9% |
-| Abstention accuracy on G5 | 1.7% |
-| Citation precision | 23.8% |
-| Verifier support rate | 92.5% |
-| Faithfulness (Ragas) | - |
-| Answer relevancy (Ragas) | - |
-| Latency p50 / p95 ms | 102.0 / 129.1 |
-| Tokens / query | 2252.3 |
-| Cost / query | $0.0000 |
-| Suggested LABELLENS_MIN_SCORE | 0.375 (G5 split accuracy 75.0%) |
+Sample: 100 questions = all 60 G5 + 10 each from G1-G4 (seed 11). Split 50/50 stratified by category (sha1 of id): 50 tune / 50 test. The LLM ran once per question with every gate off; gates were then replayed offline exactly as `Answerer.stream` applies them (`python -m evals.tune report`). Thresholds were chosen on the tune half only.
 
-_Generated 2026-10-17 13:46:48 by `python -m evals.run`. Not medical advice._
+Chosen on tune half: `LABELLENS_MIN_SCORE` = None (unset), `LABELLENS_SUPPORT_THRESHOLD` = 0.0, `max_drop_rate` = 0.75.
+
+| Metric | Tune half (chosen) | **Test half (chosen)** | Test half (shipped defaults: no floor, 0.6, 0.5) |
+|---|---|---|---|
+| Abstention accuracy (all) | 68.0 | **72.0** | 70.0 |
+| Balanced accuracy (answer rate, refusal rate) | 60.0 | **65.0** | 62.5 |
+| Answer rate on answerable G1-G4 | 20.0 | **30.0** | 25.0 |
+| Refusal rate on G5 | 100.0 | **100.0** | 100.0 |
+| Citation precision (answered only) | 54.2 | **55.6** | 66.7 |
+| Answered / answerable | 4/20 | **6/20** | 5/20 |
+
+Per category on the test half (abstention correct): G1 20.0, G2 40.0, G3 40.0, G4 20.0, G5 100.0.
+
+Latency p50 / p95: 81 s / 138 s per question (2 CPU cores; about 17 s of that is the reranker). Tokens/query: 3431. Cost: $0 (local). Model said NOT_FOUND on 32.5% of answerable and 88.3% of G5 questions.
+
+## Notes (read before quoting any number)
+
+- **What is real:** 500 openFDA Rx labels plus 114 older DailyMed SPL versions of 60 of them (42,405 chunks); `BAAI/bge-small-en-v1.5` embeddings; `BAAI/bge-reranker-base` reranking; `qwen2.5:3b` (Q4_K_M GGUF) through Ollama for answers. No stand-ins anywhere in these tables.
+- **Golden set is auto-generated and auto-validated, not hand-reviewed.** 300 items, 60 per category. Template questions are easier and more lexical than real user questions, so G1/G2 at 100% recall@8 overstates real-world performance.
+- **G4 retrieval is weak (15% recall@8).** Gold needs both versions of the section; the default filter returns latest versions only, so the older version is usually not retrievable without a version/as-of filter. That is a retrieval-design gap, not a metric bug.
+- **Some G4 questions have near-empty diffs.** 5 of 60 G4 items (g4-0006, g4-0013, g4-0025, g4-0029, g4-0038) differ between versions only in case, spacing or punctuation, and in spot checks the `answer_hint` is often unchanged text present in both versions. G4 retrieval recall is unaffected (gold is the section in both versions), but these items are weak tests of "what changed". The generator should require a substantive diff.
+- **Answer metrics are dominated by the small model's citation formatting.** qwen2.5:3b often puts citations before the sentence (`[1][2] The label...`), uses `(1)`, or answers NOT_FOUND. The verifier's sentence splitter breaks after `]`, so a leading `[1][2]` is split off from the sentence it belongs to, and `(1)` is not parsed at all; those sentences count as uncited and get dropped, so most answerable questions end up abstained. That is why G5 refusal is 100% but the answer rate is 20-30%. A 7B+ model or a lenient citation parser should move this most; thresholds barely matter at this point.
+- **Tuning gain is within noise.** On 50 test questions (20 answerable), chosen settings answer 6/20 vs 5/20 with defaults; one question is 5 points. The retrieval floor stayed unset because no reranker-score cut beat "no floor" on the tune half: the model's own NOT_FOUND plus the verifier already refuse every G5.
+- Small samples: answer metrics come from 100 questions, 50 per half. Treat them as a smoke-tested baseline, not a benchmark.
+- Ragas faithfulness was not run (no judge LLM available offline).
+- Infra fix made for this run: filtered dense search in local-mode Qdrant scanned ids in Python (minutes per query at 42k points); `Index.dense_search` now does exact numpy cosine over cached vectors when a mask is set.
+
+_Retrieval: `LABELLENS_MODELS=real python -m evals.run --no-answers`. Answers: `python -m evals.tune collect --llm ollama:qwen2.5:3b --per-cat 10 && python -m evals.tune report`. Not medical advice._

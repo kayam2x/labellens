@@ -4,7 +4,7 @@ SUBSET ?= 500
 DB ?= data/labellens.db
 INDEX ?= data/index
 
-.PHONY: install ingest index api web eval golden test demo
+.PHONY: install ingest history index api web eval golden test demo
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -12,6 +12,9 @@ install:
 
 ingest:
 	$(PY) -m labellens.ingest --subset $(SUBSET) --db $(DB)
+
+history:  ## past SPL versions from DailyMed (G4)
+	$(PY) -m labellens.ingest.dailymed --labels 60 --per-label 2 --db $(DB)
 
 index:
 	$(PY) -m labellens.index --db $(DB) --out $(INDEX)

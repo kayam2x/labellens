@@ -23,3 +23,9 @@
 - 500 real Rx labels ingested from the openFDA API (no paging bugs hit). 33,539 chunks.
 - `evals.generate` now over-generates 3x and runs `validate()` (drops items whose gold section is missing or lacks the answer, ambiguous drug names, bad G5s). 240 items: G1/G2/G3/G5 = 60 each, G4 = 0.
 - Blocked: HF weight CDN (stand-in models used), DailyMed (no G4), Ollama (StubLLM). See evals/results.md.
+
+## G4 (2026-10-17)
+- 60 G4 items over 43 labels, consecutive stored versions. Gold = the same LOINC section in both versions, each with a `section_id` (`{set_id}:{version}:{loinc}`); `answer_hint` is a sentence added (or removed) between the versions.
+- `section_diff()` ignores case/punctuation/spacing and moved text; package label, Recent Major Changes, unclassified and references are skipped.
+- `validate()` G4 checks: two gold entries, same set_id+section, consecutive versions, a real substantive change, hint in exactly one version, unambiguous drug name, both version numbers in the question.
+- `python -m evals.generate --only G4 --count 60` regenerates one category and keeps every other item untouched.

@@ -34,3 +34,10 @@ Other builders can use that fixture as well. It has 2 versions of `fx-metformin`
 ## Notes / limits
 - openFDA bulk/API holds only the latest version of each set_id. For real version history (G4) you need the DailyMed SPL history API (`/spls/{setid}/history`), which is not built yet. The store already supports multiple versions per set_id.
 - Deps added to pyproject.toml: requests, lxml, ijson (dev: pytest).
+
+## Version history from DailyMed (G4, 2026-10-17)
+- `python -m labellens.ingest.dailymed --labels 60 --per-label 2` (`make history`). For each picked label it calls `/services/v2/spls/{setid}/history.json`, then downloads older versions as `getFile.cfm?setid=..&type=zip&version=N` (the v2 `/spls/{setid}.xml?version=` endpoint ignores the version and always returns the latest). Rows go through `upsert_label`, so nothing is overwritten and re-runs are idempotent.
+- `src/labellens/ingest/spl.py: parse_spl()` parses SPL XML into the same `Label/Section/Table` schema, using the same LOINC map. Text is flattened the openFDA way; checked against 12 live latest-version labels: 273/273 shared sections are byte-identical to the openFDA text. Section *sets* differ slightly (openFDA has some 42229-5/34072-5/34075-5/34074-3 the XML parse lacks; XML has 77290-5/77291-3 openFDA drops), so G4 only diffs sections present in both versions.
+- Picker prefers labels whose brand/generic is unique in the DB (ambiguous names make bad G4 questions).
+- Current DB: 500 latest + 114 older versions for 60 labels (614 rows). Backup of the pre-history DB is not kept in the repo.
+- The index has not been rebuilt with the new versions: run `make index eval`.
