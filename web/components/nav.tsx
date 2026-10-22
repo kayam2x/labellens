@@ -2,14 +2,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { API_MODE } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { API_MODE, health } from "@/lib/api";
 
 const links = [{ href: "/", label: "Ask" }, { href: "/diff", label: "Label changes" }, { href: "/metrics", label: "Evals" }];
 
 export function Nav() {
   const path = usePathname();
+  const [up, setUp] = useState<boolean | null>(null);
+  useEffect(() => { if (API_MODE === "live") health().then(setUp); }, []);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-6 border-b border-border px-4">
+    <header className="flex h-12 shrink-0 items-center gap-4 border-b sm:gap-6 border-border px-4">
       <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
         <svg viewBox="0 0 16 16" className="size-4 text-accent" aria-hidden><rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5"/><path d="M4 6h8M4 9h5" stroke="currentColor" strokeWidth="1.5"/><rect x="9" y="8" width="4" height="2.5" fill="var(--mark)"/></svg>
         LabelLens
@@ -20,7 +23,9 @@ export function Nav() {
             path === l.href && "bg-surface-2 text-foreground")}>{l.label}</Link>
         ))}
       </nav>
-      <span className="ml-auto font-mono text-xs text-muted">{API_MODE === "mock" ? "mock data" : "live api"}</span>
+      <span className="ml-auto flex items-center gap-1.5 text-xs text-muted max-sm:hidden">
+        {API_MODE === "mock" ? "Mock data" : <><span className={cn("size-1.5 rounded-full", up ? "bg-ok" : up === false ? "bg-danger" : "bg-border")} aria-hidden />{up === false ? "API offline" : "Live API"}</>}
+      </span>
     </header>
   );
 }

@@ -2,57 +2,72 @@
 import { useEffect, useRef, useState } from "react";
 import { getLabel } from "@/lib/api";
 import type { Citation, LabelDoc } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { cleanName, fmtDate, locateSpan, sectionTitle, stripChunkHeader } from "@/lib/format";
 
 function Highlighted({ text, span }: { text: string; span: string }) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => { ref.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [span]);
-  const i = span ? text.indexOf(span) : -1;
-  if (i < 0) return <p className="whitespace-pre-wrap leading-7">{text}</p>;
+  const loc = locateSpan(text, span);
+  useEffect(() => { ref.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [span, text]);
+  if (!loc) return (
+    <>
+      <p className="mb-4 text-sm text-muted">The cited sentence could not be aligned to this section&apos;s text. Cited span:</p>
+      <p className="prose-label"><mark>{stripChunkHeader(span)}</mark></p>
+      <hr className="my-6 border-border" />
+      <p className="prose-label whitespace-pre-wrap">{text}</p>
+    </>
+  );
   return (
-    <p className="whitespace-pre-wrap leading-7">
-      {text.slice(0, i)}<mark ref={ref}>{span}</mark>{text.slice(i + span.length)}
+    <p className="prose-label whitespace-pre-wrap">
+      {text.slice(0, loc.start)}<mark ref={ref}>{text.slice(loc.start, loc.end)}</mark>{text.slice(loc.end)}
     </p>
   );
 }
 
-export function SourcePanel({ citation }: { citation: Citation | null }) {
+export function SourcePanel({ citation, onClose }: { citation: Citation | null; onClose?: () => void }) {
   const [doc, setDoc] = useState<LabelDoc | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!citation) return;
-    setErr(null);
-    getLabel(citation.set_id, citation.version).then(setDoc).catch((e) => { setDoc(null); setErr(String(e.message ?? e)); });
+    setErr(null); setDoc(null);
+    getLabel(citation.set_id, citation.version).then(setDoc).catch((e) => setErr(String(e.message ?? e)));
   }, [citation?.set_id, citation?.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!citation) return (
-    <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted">
-      Select a citation to read the label section it came from.
+    <div className="flex h-full items-center justify-center p-8">
+      <p className="max-w-xs text-center text-sm text-muted">Pick a citation number in an answer to open the label section it came from, with the supporting sentence highlighted.</p>
     </div>
   );
+  const title = sectionTitle(citation.section);
   const section = doc?.sections.find((s) => s.loinc_code === citation.section || s.title.toLowerCase() === citation.section.toLowerCase());
+  const name = cleanName(doc?.brand) || cleanName(doc?.generic);
+  const generic = cleanName(doc?.generic);
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-border px-5 py-3">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-base font-semibold">{doc?.brand ?? citation.set_id}</h2>
-          {doc?.generic && <span className="text-sm text-muted">{doc.generic}</span>}
+      <div className="border-b border-border px-6 py-4">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted">Source [{citation.n}]</p>
+            <h2 className="mt-0.5 font-serif text-xl font-semibold leading-tight">{title}</h2>
+            <p className="mt-1 text-sm">
+              {doc ? <>{name}{generic && generic !== name && <span className="text-muted"> ({generic})</span>}</> : <span className="text-muted">Loading label…</span>}
+            </p>
+          </div>
+          {onClose && <button type="button" onClick={onClose} className="text-sm text-muted hover:text-foreground lg:hidden">Close</button>}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-          <Badge variant="accent">[{citation.n}] {citation.section}</Badge>
-          <Badge className="font-mono">v{citation.version}</Badge>
-          {doc?.effective_time && <span className="tabular">effective {doc.effective_time}</span>}
-          <span className="font-mono">set_id {citation.set_id}</span>
-        </div>
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+          <div><dt className="inline">Version </dt><dd className="tabular inline font-mono text-foreground">{String(citation.version)}</dd>
+            {doc && doc.versions.length > 1 && <span> of {doc.versions.length}</span>}</div>
+          {doc?.effective_time && <div><dt className="inline">Effective </dt><dd className="inline text-foreground">{fmtDate(doc.effective_time)}</dd></div>}
+          <div className="min-w-0"><dt className="inline">set_id </dt><dd className="inline break-all font-mono">{citation.set_id}</dd></div>
+        </dl>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[15px]">
-        {err && <p className="text-sm text-danger">Could not load label: {err}</p>}
-        {!err && !doc && <p className="text-sm text-muted">Loading label…</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        {err && <p className="text-sm text-danger">Could not load the label: {err}. Is the API running on port 8000?</p>}
         {doc && section && <Highlighted text={section.text} span={citation.span} />}
         {doc && !section && (
-          <div className="space-y-2 text-sm">
-            <p className="text-muted">Section text not found in this version. Cited span:</p>
-            <p className="leading-7"><mark>{citation.span}</mark></p>
+          <div className="space-y-3">
+            <p className="text-sm text-muted">This section is not stored for version {String(citation.version)}. Cited span:</p>
+            <p className="prose-label"><mark>{stripChunkHeader(citation.span)}</mark></p>
           </div>
         )}
       </div>

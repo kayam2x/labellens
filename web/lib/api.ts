@@ -1,7 +1,7 @@
 import type { AskEvent, AskResponse, DiffResponse, LabelDoc, MetricsResponse } from "./types";
 import { mockAsk, mockDiff, mockLabels, mockMetrics } from "./mock";
 
-export const API_MODE = (process.env.NEXT_PUBLIC_LABELLENS_API ?? "mock") === "live" ? "live" : "mock";
+export const API_MODE = (process.env.NEXT_PUBLIC_LABELLENS_API ?? "live") === "mock" ? "mock" : "live";
 const BASE = (process.env.NEXT_PUBLIC_LABELLENS_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 async function getJSON<T>(path: string): Promise<T> {
@@ -67,4 +67,17 @@ export async function getMetrics(): Promise<MetricsResponse> {
   return getJSON("/metrics");
 }
 
-export const DEMO_SET_ID = Object.keys(mockLabels)[0];
+/** Labels with several stored versions, for the diff view's quick picks. */
+export const DIFF_EXAMPLES: { set_id: string; name: string }[] = API_MODE === "mock"
+  ? [{ set_id: Object.keys(mockLabels)[0], name: "Coumadin (mock)" }]
+  : [
+      { set_id: "00c42c5c-d19e-4130-aa08-a8bbd47d3e5b", name: "Enulose (lactulose)" },
+      { set_id: "000c044a-12ef-4484-942e-99552b777d58", name: "Calcium acetate" },
+      { set_id: "002f9748-b0e8-4b6e-a38b-56930a839491", name: "Eculizumab-aeeb" },
+    ];
+export const DEMO_SET_ID = DIFF_EXAMPLES[0].set_id;
+
+export async function health(): Promise<boolean> {
+  if (API_MODE === "mock") return true;
+  try { const r = await fetch(BASE + "/health"); return r.ok; } catch { return false; }
+}

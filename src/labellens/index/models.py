@@ -78,17 +78,62 @@ class OverlapReranker:
         return out
 
 
+# CPU latency knobs (measured on 2 cores, 20 pairs: fp32@256 6.9 s, int8@256 4.0 s, int8@128 2.0 s,
+# with recall@8 within noise of fp32@512 x 50 candidates; see docs/handoff/retrieval.md).
+RERANK_MAX_LEN = int(os.environ.get("LABELLENS_RERANK_MAXLEN", "128"))
+RERANK_INT8 = os.environ.get("LABELLENS_RERANK_INT8", "1") != "0"
+
+
+def _set_threads() -> None:
+    """Use every core for CPU inference (torch defaults can be lower inside containers)."""
+    try:
+        import torch
+
+        n = int(os.environ.get("LABELLENS_TORCH_THREADS", "0")) or (os.cpu_count() or 1)
+        if torch.get_num_threads() != n:
+            torch.set_num_threads(n)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class CEReranker:
-    def __init__(self, model_name: str = RERANK_MODEL):
+    """Cross-encoder, loaded once (get_reranker is cached). Pairs are truncated to `max_length`
+    tokens (chunk text starts with "<drug> - <section title>:", which carries most of the
+    relevance signal), Linear layers are dynamically quantized to int8 (~1.7x on CPU), and all
+    pairs are scored in one batch."""
+
+    def __init__(self, model_name: str = RERANK_MODEL, max_length: int = RERANK_MAX_LEN,
+                 int8: bool = RERANK_INT8):
+        import torch
         from sentence_transformers import CrossEncoder
 
-        self.model = CrossEncoder(model_name, device="cpu", max_length=512)
+        _set_threads()
+        self.model = CrossEncoder(model_name, device="cpu", max_length=max_length)
+        self.model.model.eval()
+        self.int8 = False
+        if int8:
+            try:
+                import warnings
+
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    torch.quantization.quantize_dynamic(self.model.model, {torch.nn.Linear},
+                                                        dtype=torch.qint8, inplace=True)
+                self.int8 = True
+            except Exception as e:  # noqa: BLE001
+                log.warning("int8 quantization failed (%s); using fp32 reranker", e)
         self.name = model_name
+        self.max_length = max_length
 
     def score(self, query: str, texts: list[str]) -> list[float]:
         if not texts:
             return []
-        return [float(x) for x in self.model.predict([(query, t) for t in texts], batch_size=16)]
+        import torch
+
+        with torch.inference_mode():
+            preds = self.model.predict([(query, t) for t in texts], batch_size=max(1, len(texts)),
+                                       show_progress_bar=False)
+        return [float(x) for x in preds]
 
 
 @lru_cache(maxsize=1)

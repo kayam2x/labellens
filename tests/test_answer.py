@@ -80,3 +80,106 @@ def test_model_not_found_abstains():
 def test_stream_yields_tokens_then_final():
     kinds = [k for k, _ in Answerer(llm=StubLLM(), retrieve_fn=fake_retrieve).stream("warfarin fluconazole")]
     assert kinds[-1] == "final" and kinds.count("token") >= 2
+
+
+# ---- robust citation parsing (qwen2.5:3b formats) ----
+from labellens.answer import parse_answer, normalize_citations
+
+
+def _cites(text):
+    return [(p.text, p.cited) for p in parse_answer(text)]
+
+
+def test_leading_markers_attach_to_their_sentence():
+    out = _cites("[1][2] Fluconazole may increase warfarin exposure. Monitor INR closely.")
+    assert out[0] == ("Fluconazole may increase warfarin exposure.", [1, 2])
+    assert out[1][1] == [1, 2]   # inherited in leading style
+
+
+def test_trailing_marker_after_period():
+    assert _cites("Do not exceed 2000 mg per day. [2]") == [("Do not exceed 2000 mg per day.", [2])]
+
+
+def test_variants_normalized():
+    assert normalize_citations("a (1). b (1, 2). c [1, 3]. d [Source 2]. e [1-3]. f (Source 4).") == \
+        "a [1]. b [1][2]. c [1][3]. d [2]. e [1][2][3]. f [4]."
+    assert normalize_citations("take 5 mg (2 tablets) at 30°C (86°F)") == "take 5 mg (2 tablets) at 30°C (86°F)"
+
+
+def test_placeholder_and_marker_only_answers_have_no_claims():
+    assert parse_answer("[n] [1] [2]") == []
+    assert verify("[n] [1] [2]", [to_chunk(c) for c in CHUNKS]).sentences == []
+
+
+def test_numbered_list_items_keep_citations_and_drop_enumerators():
+    out = _cites("The contraindications are:\n1. Fluconazole use [1]\n2. Low eGFR [2]")
+    assert out == [("Fluconazole use", [1]), ("Low eGFR", [2])]
+
+
+def test_mid_sentence_paren_citations_stay_on_sentence():
+    vr = verify("Fluconazole inhibits CYP2C9 (1) and may increase warfarin exposure (1).",
+                [to_chunk(c) for c in CHUNKS])
+    assert len(vr.sentences) == 1 and vr.sentences[0].supported and vr.sentences[0].cited == [1]
+
+
+def test_leading_style_answer_is_answered():
+    llm = FixedLLM("[1] Fluconazole may increase warfarin exposure. Monitor INR closely.")
+    r = Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("q")
+    assert not r["abstained"] and r["answer"].startswith("Fluconazole may increase warfarin exposure [1].")
+
+
+class SeqLLM:
+    name = "seq"
+    def __init__(self, *texts): self.texts, self.calls = list(texts), []
+    def stream(self, messages, chunks):
+        self.calls.append(messages)
+        yield self.texts.pop(0)
+
+
+def test_repair_retry_when_no_citations():
+    llm = SeqLLM("Fluconazole may increase warfarin exposure.", "Fluconazole may increase warfarin exposure [1].")
+    r = Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("q")
+    assert len(llm.calls) == 2 and "square brackets" in llm.calls[1][-1]["content"]
+    assert not r["abstained"] and r["repaired"]
+
+
+def test_no_repair_when_cited_or_not_found():
+    for first in ("Fluconazole may increase warfarin exposure [1].", "NOT_FOUND"):
+        llm = SeqLLM(first, "unused")
+        Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("q")
+        assert len(llm.calls) == 1
+
+
+def test_repair_still_abstains_when_retry_unsupported():
+    llm = SeqLLM("Warfarin cures colds.", "Warfarin cures colds [1].")
+    r = Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("q")
+    assert r["abstained"] and r["abstain_reason"] == "unsupported_citations"
+    llm = SeqLLM("Something uncited.", "NOT_FOUND")
+    assert Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("q")["abstain_reason"] == "model_not_found"
+
+
+def test_prompt_has_one_shot_example():
+    sys_ = build_messages("q?", [to_chunk(c) for c in CHUNKS])[0]["content"]
+    assert "Example of the exact format" in sys_ and "[2][4]." in sys_
+
+
+def test_not_found_anywhere_abstains():
+    llm = FixedLLM("[1] Fluconazole may increase warfarin exposure. [2] NOT_FOUND")
+    r = Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("q")
+    assert r["abstained"] and r["abstain_reason"] == "model_not_found"
+
+
+def test_boxed_warning_question_needs_boxed_section():
+    llm = FixedLLM("Fluconazole may increase warfarin exposure [1].")
+    r = Answerer(llm=llm, retrieve_fn=fake_retrieve).ask("What does the boxed warning for warfarin say?")
+    assert r["abstained"] and r["abstain_reason"] == "section_mismatch"
+    boxed = [dict(CHUNKS[0], section="34066-1")]
+    r = Answerer(llm=llm, retrieve_fn=lambda q, **k: boxed).ask("What does the boxed warning for warfarin say?")
+    assert not r["abstained"]
+
+
+def test_ollama_caps_generated_tokens(monkeypatch):
+    from labellens.answer.llm import OllamaLLM
+    assert OllamaLLM(model="m")._options()["num_predict"] == 512
+    monkeypatch.setenv("LABELLENS_MAX_TOKENS", "64")
+    assert OllamaLLM(model="m")._options() == {"temperature": 0, "num_predict": 64}

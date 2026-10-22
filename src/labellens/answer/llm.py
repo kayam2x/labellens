@@ -21,14 +21,26 @@ class OllamaLLM:
         self.timeout = timeout
         self.name = f"ollama:{self.model}"
         self.last_usage: dict = {}
+        # hard cap on generated tokens: without it a degenerate repetition loop runs forever
+        # (Ollama's context shift keeps it going and the streaming read timeout never fires)
+        self.max_tokens = int(os.getenv("LABELLENS_MAX_TOKENS", "512"))
+
+    def _options(self) -> dict:
+        return {"temperature": 0, "num_predict": self.max_tokens}
 
     def stream(self, messages, chunks):
         import requests
         r = requests.post(f"{self.host}/api/chat", stream=True, timeout=self.timeout,
                           json={"model": self.model, "messages": messages, "stream": True,
-                                "options": {"temperature": 0}})
+                                "options": self._options()})
         r.raise_for_status()
+        import time as _t
+        deadline = _t.monotonic() + float(os.getenv("LABELLENS_LLM_DEADLINE", "600"))
         for line in r.iter_lines():
+            if _t.monotonic() > deadline:   # wall-clock cap per generation
+                r.close()
+                self.last_usage = {"prompt": 0, "completion": 0}
+                return
             if not line:
                 continue
             d = json.loads(line)

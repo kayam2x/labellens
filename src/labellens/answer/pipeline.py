@@ -1,13 +1,29 @@
 """Answer pipeline (spec 4.4): retrieve -> prompt -> LLM -> verify -> abstain/answer."""
 from __future__ import annotations
 import os
+import re
 import time
 from typing import Any, Callable, Iterator
 
 from .chunks import Chunk, to_chunk
 from .llm import LLMClient, get_llm
-from .prompt import build_messages
-from .verify import verify
+from .prompt import build_messages, build_repair_messages
+from .verify import has_citations, verify
+
+# A question that names one of these sections must be answered from that section: small
+# models happily quote a Warnings paragraph when asked for a boxed warning that doesn't exist.
+SECTION_GATES = [
+    (re.compile(r"\bbox(ed)? warning|black[- ]box", re.I), {"34066-1", "boxed warning"}),
+    (re.compile(r"\bcontraindicat", re.I), {"34070-3", "contraindications"}),
+]
+
+
+def section_ok(question: str, cited_chunks: list[Chunk]) -> bool:
+    for pat, ok in SECTION_GATES:
+        if pat.search(question) and not any((c.section or "").strip().lower() in ok for c in cited_chunks):
+            return False
+    return True
+
 
 ABSTAIN_TEXT = "Not found in the FDA labels I searched. I can't answer this reliably."
 DISCLAIMER = "Not medical advice. Research and education only."
@@ -22,7 +38,8 @@ class Answerer:
     def __init__(self, llm: LLMClient | None = None,
                  retrieve_fn: Callable[..., list[Any]] | None = None,
                  top_k: int = 8, min_score: float | None = None,
-                 max_drop_rate: float = 0.5, scorer=None, threshold: float | None = None):
+                 max_drop_rate: float = 0.5, scorer=None, threshold: float | None = None,
+                 repair: bool = True):
         self.llm = llm or get_llm()
         self.retrieve_fn = retrieve_fn or _default_retrieve
         self.top_k = top_k
@@ -30,6 +47,7 @@ class Answerer:
         self.min_score = min_score if min_score is not None else (float(env) if env else None)
         self.max_drop_rate = max_drop_rate
         self.scorer, self.threshold = scorer, threshold
+        self.repair = repair and os.getenv("LABELLENS_REPAIR", "1") != "0"
 
     def get_chunks(self, question: str, filters: dict | None = None) -> list[Chunk]:
         kw = {"k": self.top_k}
@@ -49,6 +67,7 @@ class Answerer:
     def stream(self, question: str, filters: dict | None = None) -> Iterator[tuple[str, Any]]:
         """Yields ("token", str) while generating, then ("final", response_dict)."""
         t0 = time.perf_counter()
+        self._usage, self._repaired = None, False
         chunks = self.get_chunks(question, filters)
         if not self.retrieval_ok(chunks):
             yield "final", self._response(None, chunks, t0, "low_retrieval_score")
@@ -59,12 +78,25 @@ class Answerer:
             parts.append(tok)
             yield "token", tok
         raw = "".join(parts).strip()
-        if not raw or raw.startswith("NOT_FOUND"):
+        self._usage = dict(getattr(self.llm, "last_usage", {}) or {})
+        self._repaired = False
+        if raw and "NOT_FOUND" not in raw and self.repair and not has_citations(raw):
+            # one cheap retry with a format reminder; tokens are not streamed (the API
+            # replaces streamed tokens with the verified answer anyway)
+            retry = "".join(self.llm.stream(build_repair_messages(msgs, raw), chunks)).strip()
+            u = getattr(self.llm, "last_usage", {}) or {}
+            for k in ("prompt", "completion"):
+                self._usage[k] = self._usage.get(k, 0) + u.get(k, 0)
+            self._repaired, raw = True, retry
+        if not raw or "NOT_FOUND" in raw:   # anywhere: a hedged half-answer is still a refusal
             yield "final", self._response(None, chunks, t0, "model_not_found", raw=raw)
             return
         vr = verify(raw, chunks, self.scorer, self.threshold)
         if not vr.kept or vr.drop_rate > self.max_drop_rate:
             yield "final", self._response(vr, chunks, t0, "unsupported_citations", raw=raw)
+            return
+        if not section_ok(question, [chunks[n - 1] for s in vr.kept for n in s.cited]):
+            yield "final", self._response(vr, chunks, t0, "section_mismatch", raw=raw)
             return
         yield "final", self._response(vr, chunks, t0, None, raw=raw)
 
@@ -76,7 +108,7 @@ class Answerer:
         return final
 
     def _response(self, vr, chunks, t0, reason, raw: str = "") -> dict:
-        usage = getattr(self.llm, "last_usage", {}) or {}
+        usage = getattr(self, "_usage", None) or getattr(self.llm, "last_usage", {}) or {}
         citations, answer = [], ABSTAIN_TEXT
         abstained = reason is not None
         if not abstained:
@@ -100,6 +132,7 @@ class Answerer:
             "abstain_reason": reason,
             "model": getattr(self.llm, "name", "unknown"),
             "raw_answer": raw,
+            "repaired": getattr(self, "_repaired", False),
             "dropped_sentences": [s.text for s in vr.dropped] if vr else [],
             "verification": [{"sentence": s.text, "cited": s.cited, "supported": s.supported,
                               "score": s.score} for s in (vr.sentences if vr else [])],

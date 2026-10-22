@@ -3,13 +3,14 @@ export interface Citation {
   n: number; set_id: string; version: string | number; section: string; span: string;
   span_start?: number; span_end?: number; chunk_id?: string;
 }
-export interface RetrievedChunk { n?: number; chunk_id?: string; set_id: string; version: string | number; section: string; score: number; text: string; }
-export type AbstainReason = "low_retrieval_score" | "model_not_found" | "unsupported_citations" | null;
+export interface RetrievedChunk { n?: number; chunk_id?: string; set_id: string; version: string | number; section: string; score: number; text?: string; }
+export type AbstainReason = "low_retrieval_score" | "model_not_found" | "unsupported_citations" | "section_mismatch" | null;
 export interface AskResponse {
   answer: string; citations: Citation[]; abstained: boolean; latency_ms: number;
   tokens: { prompt: number; completion: number };
   abstain_reason?: AbstainReason; model?: string; dropped_sentences?: string[];
-  retrieved?: RetrievedChunk[]; disclaimer?: string;
+  retrieved?: RetrievedChunk[]; disclaimer?: string; raw_answer?: string; repaired?: boolean;
+  verification?: { sentence?: string; supported?: boolean; score?: number }[];
 }
 export type AskEvent =
   | { type: "token"; text: string }
@@ -21,14 +22,14 @@ export interface LabelSection { id?: string | number; loinc_code: string; title:
 export interface LabelVersion { version: string | number; effective_time: string; }
 export interface LabelDoc {
   set_id: string; version: string | number; effective_time: string; brand?: string; generic?: string;
-  versions: LabelVersion[]; sections: LabelSection[];
+  versions: LabelVersion[]; sections: LabelSection[]; rx_otc?: string;
 }
 export interface DiffOp { op: "equal" | "insert" | "delete" | "replace"; from: string; to: string; }
 export interface DiffSection { loinc_code: string; title: string; status: "added" | "removed" | "changed"; ops: DiffOp[]; unified?: string; }
-export interface DiffResponse { set_id: string; from: string | number; to: string | number; versions?: LabelVersion[]; sections: DiffSection[]; }
+export interface DiffResponse { set_id: string; from: string | number; to: string | number; versions?: (LabelVersion | string)[]; sections: DiffSection[]; }
 export interface EvalRow { system: string; recall_at_8?: number; mrr?: number; faithfulness?: number; answer_relevance?: number; citation_precision?: number; abstention_accuracy?: number; p50_ms?: number; p95_ms?: number; cost_per_query?: number; }
 export interface MetricsResponse {
-  runtime: { queries: number; abstain_rate: number; latency_ms_p50: number | null; latency_ms_p95: number | null };
+  runtime: { queries: number; abstain_rate: number | null; latency_ms_p50: number | null; latency_ms_p95: number | null };
   evals: { rows?: EvalRow[]; [k: string]: unknown } | null;
   evals_markdown: string | null;
 }

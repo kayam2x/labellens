@@ -100,8 +100,15 @@ def test_ingest_history_stores_older_versions(tmp_path):
     bad = items[0]
     swapped = type(bad)(**{**bad.__dict__, "gold": [bad.gold[1], bad.gold[0]]})
     assert _validate_g4(swapped, by_set, secs, latest) == "g4_not_consecutive"
-    fake_hint = type(bad)(**{**bad.__dict__, "answer_hint": "2 DOSAGE AND ADMINISTRATION"})
-    assert _validate_g4(fake_hint, by_set, secs, latest) == "g4_hint_not_a_change"
+    short = type(bad)(**{**bad.__dict__, "answer_hint": "2 DOSAGE AND ADMINISTRATION"})
+    assert _validate_g4(short, by_set, secs, latest) == "g4_hint_too_short"
+    a = bad.gold[0]
+    old_txt = secs[a["section_id"]] if isinstance(secs.get(a["section_id"]), str) else None
+    if old_txt:
+        both = [w for w in old_txt.split(". ") if len(w.split()) >= 8 and w in secs[bad.gold[1]["section_id"]]]
+        if both:
+            same = type(bad)(**{**bad.__dict__, "answer_hint": both[0]})
+            assert _validate_g4(same, by_set, secs, latest) in ("g4_hint_not_a_change", "g4_hint_not_in_diff")
 
 
 def test_section_diff_ignores_formatting():

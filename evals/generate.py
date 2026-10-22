@@ -191,12 +191,13 @@ def generate(db: str, total: int = 60, seed: int = 7) -> list[GoldItem]:
                 if code in G4_SKIP:
                     continue
                 added, removed = section_diff(so[code], sn[code])
-                if added or removed:
-                    g4_pool.append((s, old, new, code, added, removed))
+                hint = g4_hint(added, removed, so[code], sn[code])
+                if hint:
+                    g4_pool.append((s, old, new, code, hint))
     # Round-robin: one change per label per pass, most important section first.
     used = defaultdict(int)
     for rnd in range(6):
-        for s, old, new, code, added, removed in g4_pool:
+        for s, old, new, code, hint in g4_pool:
             if len(out["G4"]) >= per:
                 break
             if used[s] != rnd or any(i.gold and i.gold[0]["section"] == code and i.gold[0]["set_id"] == s for i in out["G4"]):
@@ -206,7 +207,7 @@ def generate(db: str, total: int = 60, seed: int = 7) -> list[GoldItem]:
             q = (f"What changed in the {nm} section of the {d} label between version {old['version']} "
                  f"({fmt_date(old['effective_time'])}) and version {new['version']} ({fmt_date(new['effective_time'])})?")
             gold = [g4_gold(old, code), g4_gold(new, code)]
-            add("G4", q, gold, [d], (added or removed)[0])
+            add("G4", q, gold, [d], hint)
     # G5: unanswerable. Mix fake drugs, missing sections, off-topic.
     fakes = FAKE_DRUGS[:]
     rng.shuffle(fakes)
@@ -244,19 +245,47 @@ def _norm(sent: str) -> str:
     return _NORM.sub(" ", sent.lower()).strip()
 
 
-def section_diff(old: str, new: str, min_words: int = 6) -> tuple[list[str], list[str]]:
+_ALNUM = re.compile(r"[^a-z0-9]+")
+
+
+def _bare(text: str) -> str:
+    """Words only: case, punctuation and spacing (incl. sentence boundaries) removed."""
+    return " " + _ALNUM.sub(" ", text.lower()).strip() + " "
+
+
+G4_MIN_WORDS = 8
+
+
+def in_text(sent: str, text: str) -> bool:
+    """True if `sent` occurs in `text` ignoring case, punctuation and spacing."""
+    k = _bare(sent)
+    return k.strip() != "" and k in _bare(clean(text))
+
+
+def g4_hint(added: list[str], removed: list[str], old: str, new: str) -> str | None:
+    """First changed sentence that is only in one version (normalized), or None."""
+    for x in added:
+        if in_text(x, new) and not in_text(x, old):
+            return x
+    for x in removed:
+        if in_text(x, old) and not in_text(x, new):
+            return x
+    return None
+
+
+def section_diff(old: str, new: str, min_words: int = G4_MIN_WORDS) -> tuple[list[str], list[str]]:
     """Sentences added in `new` / removed from `old`, ignoring case, punctuation and spacing.
 
     Only substantive sentences (>= min_words) count, and a sentence counts as added only if it
     does not occur anywhere in the old text (and vice versa), so moved text is not a change.
     """
-    on, nn = _norm(clean(old)), _norm(clean(new))
+    on, nn = _bare(clean(old)), _bare(clean(new))
     if on == nn:
         return [], []
     so = {_norm(x): x for x in sentences(old) if len(x.split()) >= min_words}
     sn = {_norm(x): x for x in sentences(new) if len(x.split()) >= min_words}
-    added = [v for k, v in sn.items() if k not in so and k not in on]
-    removed = [v for k, v in so.items() if k not in sn and k not in nn]
+    added = [v for k, v in sn.items() if k not in so and _bare(v) not in on and len(_bare(v).split()) >= min_words]
+    removed = [v for k, v in so.items() if k not in sn and _bare(v) not in nn and len(_bare(v).split()) >= min_words]
     return added, removed
 
 
@@ -297,8 +326,14 @@ def _validate_g4(it, by_set, secs, latest) -> str:
     added, removed = section_diff(ta, tb)
     if not added and not removed:
         return "g4_no_change"
-    if it.answer_hint and (it.answer_hint in ta) == (it.answer_hint in tb):
+    if not it.answer_hint:
+        return "g4_no_hint"
+    if len(_bare(it.answer_hint).split()) < G4_MIN_WORDS:
+        return "g4_hint_too_short"
+    if in_text(it.answer_hint, ta) == in_text(it.answer_hint, tb):
         return "g4_hint_not_a_change"
+    if not any(_norm(it.answer_hint) == _norm(x) for x in added + removed):
+        return "g4_hint_not_in_diff"
     names = defaultdict(int)
     for L in latest.values():
         names[g4_name(L)] += 1

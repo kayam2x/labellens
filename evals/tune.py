@@ -54,7 +54,7 @@ def collect(a):
     from .run import ollama_up
 
     if a.llm.startswith("ollama") and ollama_up():
-        llm = OllamaLLM(model=a.llm.split(":", 1)[1] if ":" in a.llm else None, timeout=900)
+        llm = OllamaLLM(model=a.llm.split(":", 1)[1] if ":" in a.llm else None, timeout=300)
     else:
         print("ollama unavailable; using StubLLM", file=sys.stderr)
         llm = StubLLM()
@@ -71,12 +71,24 @@ def collect(a):
     with RAW.open("a") as f:
         for n, it in enumerate(todo, 1):
             t0 = time.time()
-            r = ans.ask(it.question)
+            try:
+                r = ans.ask(it.question)
+            except Exception as e:   # Ollama 500 / read timeout: record as an abstention, flagged
+                print(f"error on {it.id}: {e!r}", file=sys.stderr)
+                f.write(json.dumps({"id": it.id, "category": it.category, "answerable": it.answerable,
+                                    "gold": it.gold, "question": it.question, "llm": llm.name,
+                                    "embedder": index.embedder.name, "top_score": None, "retrieved": [],
+                                    "raw_answer": "", "not_found": False, "error": repr(e),
+                                    "verification": [], "latency_ms": int((time.time() - t0) * 1000),
+                                    "tokens": {"prompt": 0, "completion": 0}}) + "\n")
+                f.flush()
+                continue
             row = {"id": it.id, "category": it.category, "answerable": it.answerable, "gold": it.gold,
                    "question": it.question, "llm": llm.name, "embedder": index.embedder.name,
                    "top_score": max((x["score"] for x in r["retrieved"]), default=None),
                    "retrieved": r["retrieved"], "raw_answer": r["raw_answer"],
                    "not_found": r["abstain_reason"] == "model_not_found",
+                   "repaired": r.get("repaired", False),
                    "verification": r["verification"], "latency_ms": r["latency_ms"], "tokens": r["tokens"]}
             f.write(json.dumps(row) + "\n")
             f.flush()
@@ -94,11 +106,20 @@ def split(rows):
     return tune, test
 
 
+def section_gate_ok(question, sections):
+    """Mirror of labellens.answer.pipeline.section_ok on stored section codes."""
+    from labellens.answer.pipeline import SECTION_GATES
+    for pat, ok in SECTION_GATES:
+        if pat.search(question or "") and not any((s or "").strip().lower() in ok for s in sections):
+            return False
+    return True
+
+
 def replay(r, min_score, t, mdr):
     """Same gates, same order as Answerer.stream. Returns (abstained, citations)."""
     if not r["retrieved"] or (min_score is not None and r["top_score"] < min_score):
         return True, []
-    if r["not_found"] or not r["raw_answer"]:
+    if r["not_found"] or not r["raw_answer"] or "NOT_FOUND" in r["raw_answer"]:
         return True, []
     sents = r["verification"]
     kept = [s for s in sents if s["cited"] and s["score"] >= t]
@@ -106,6 +127,9 @@ def replay(r, min_score, t, mdr):
     if not kept or drop > mdr:
         return True, []
     used = sorted({n for s in kept for n in s["cited"]})
+    if not section_gate_ok(r.get("question", ""), [r["retrieved"][n - 1].get("section") for n in used
+                                                   if 1 <= n <= len(r["retrieved"])]):
+        return True, []
     return False, [r["retrieved"][n - 1] for n in used if 1 <= n <= len(r["retrieved"])]
 
 

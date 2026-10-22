@@ -3,9 +3,32 @@
 1. Retrieval baselines: dense, bm25, hybrid, hybrid_rerank -> recall@k, MRR, p50/p95 latency.
 2. End-to-end answers (hybrid_rerank + Answerer): abstention accuracy, citation precision,
    verifier support rate, latency, tokens; plus a tuned LABELLENS_MIN_SCORE suggestion from G5.
-3. Ragas faithfulness / answer relevancy, only with --ragas and a working LLM.
-Writes evals/results.md and evals/results.json. --gate FILE fails (exit 1) if
-faithfulness (or citation precision when Ragas is off) drops >2 points vs FILE.
+3. Optional faithfulness: --judge [ollama:qwen2.5:3b] (local claim-level LLM judge, evals/judge.py)
+   or --ragas (Ragas library; needs its own LLM config).
+Writes evals/results.md (markdown tables) and evals/results.json. --gate FILE fails (exit 1) if
+faithfulness, citation precision or hybrid_rerank recall drops >2 points vs FILE.
+
+results.json schema (read by GET /metrics -> web /metrics page):
+{
+  "schema_version": 2,
+  "k": int, "generated_at": "YYYY-MM-DD HH:MM:SS",
+  "golden": {"n": int, "by_cat": {"G1": int, ...}},
+  "env": {"embedder": str, "reranker": str, "llm": str, "judge": str|null, "warnings": [str]},
+  "retrieval": {mode: {"recall@k", "mrr": float 0-1, "n": int, "p50_ms", "p95_ms": float,
+                       "recall_by_cat": {"G1": float, ...}}},          # mode in dense|bm25|hybrid|hybrid_rerank
+  "answers": {...} | absent,      # abstention_accuracy, abstention_by_cat, citation_precision,
+                                  # verifier_support, p50_ms, p95_ms, tokens_per_query, cost_per_query_usd,
+                                  # suggested_min_score, min_score_accuracy
+  "judge": {"faithfulness": float|null, "n_answers", "n_claims", "errors": int, "judge": str} | null,
+  "ragas": {"faithfulness", "answer_relevancy": float} | null,
+  "rows": [EvalRow],              # flat table for the web page, one per system:
+      # {"system": str, "recall_at_8"?, "mrr"?, "faithfulness"?, "answer_relevance"?,
+      #  "citation_precision"?, "abstention_accuracy"?: float 0-1, "p50_ms"?, "p95_ms"?: float,
+      #  "cost_per_query"?: float}. Missing keys mean "not measured". Retrieval-only systems
+      # carry recall/mrr/latency; the "<mode> + <llm>" row carries the answer metrics.
+  "per_question": [...]           # only when answers ran
+}
+All rates are fractions 0-1 in JSON; results.md shows them as percentages.
 """
 from __future__ import annotations
 
@@ -67,11 +90,17 @@ def eval_retrieval(items, index, k: int, retrieve_fn=None) -> dict:
     return out
 
 
-def eval_answers(items, answerer) -> tuple[dict, list[dict]]:
+def eval_answers(items, answerer, last_chunks: list | None = None) -> tuple[dict, list[dict]]:
+    """last_chunks: a list the retrieve_fn fills with the chunks it returned for the current
+    question, so the judge can see the cited chunk text (the response only carries spans)."""
     rows, lat, cp, sup, abst, toks = [], [], [], [], [], []
     pos, neg = [], []
     for it in items:
+        if last_chunks is not None:
+            last_chunks.clear()
         resp = answerer.ask(it.question)
+        by_id = {getattr(c, "chunk_id", None): getattr(c, "text", "") for c in (last_chunks or [])}
+        cited_ctx = [by_id.get(c.get("chunk_id")) or c.get("span", "") for c in resp.get("citations") or []]
         top = max((r.get("score", 0) for r in resp.get("retrieved", []) if isinstance(r, dict)), default=None)
         if top is not None:
             (pos if it.answerable else neg).append(top)
@@ -86,7 +115,8 @@ def eval_answers(items, answerer) -> tuple[dict, list[dict]]:
         if v:
             sup.append(sum(bool(x.get("supported")) for x in v) / len(v))
         rows.append({"id": it.id, "category": it.category, "question": it.question, "answer": resp.get("answer"),
-                     "contexts": [r.get("text", "") for r in resp.get("retrieved", []) if isinstance(r, dict)],
+                     "contexts": [getattr(c, "text", "") for c in (last_chunks or [])],
+                     "cited_contexts": cited_ctx, "citations": resp.get("citations") or [],
                      "abstained": resp["abstained"], "abstain_ok": ok, "citation_precision": p, "top_score": top})
     thr, thr_acc = M.best_threshold(pos, neg)
     by_cat = {}
@@ -128,6 +158,26 @@ def fmt(x, pct=False):
     return f"{100 * x:.1f}" if pct else f"{x:.1f}"
 
 
+def build_rows(res: dict) -> list[dict]:
+    """Flat per-system rows for the web /metrics table (schema in the module docstring)."""
+    k = res["k"]
+    rows = []
+    for m, r in res["retrieval"].items():
+        rows.append({"system": m, f"recall_at_{k}": r["recall@k"], "mrr": r["mrr"],
+                     "p50_ms": r["p50_ms"], "p95_ms": r["p95_ms"]})
+    a = res.get("answers")
+    if a:
+        j, rg = res.get("judge") or {}, res.get("ragas") or {}
+        hr = res["retrieval"].get("hybrid_rerank", {})
+        row = {"system": f"hybrid_rerank + {res['env']['llm']}", f"recall_at_{k}": hr.get("recall@k"),
+               "mrr": hr.get("mrr"), "faithfulness": j.get("faithfulness", rg.get("faithfulness")),
+               "answer_relevance": rg.get("answer_relevancy"), "citation_precision": a["citation_precision"],
+               "abstention_accuracy": a["abstention_accuracy"], "p50_ms": a["p50_ms"], "p95_ms": a["p95_ms"],
+               "cost_per_query": a["cost_per_query_usd"]}
+        rows.append(row)
+    return [{key: v for key, v in r.items() if v is not None} for r in rows]
+
+
 def render_md(res: dict) -> str:
     k = res["k"]
     L = ["# LabelLens eval results", "",
@@ -149,6 +199,9 @@ def render_md(res: dict) -> str:
               f"| Abstention accuracy on G5 | {fmt(a['abstention_by_cat'].get('G5'), 1)}% |",
               f"| Citation precision | {fmt(a['citation_precision'], 1)}% |",
               f"| Verifier support rate | {fmt(a['verifier_support'], 1)}% |",
+              f"| Faithfulness (LLM judge{', ' + res['judge']['judge'] if res.get('judge') else ''}) | "
+              f"{fmt((res.get('judge') or {}).get('faithfulness'), 1)}"
+              f"{'% (' + str(res['judge']['n_answers']) + ' answers, ' + str(res['judge']['n_claims']) + ' claims)' if (res.get('judge') or {}).get('faithfulness') is not None else ''} |",
               f"| Faithfulness (Ragas) | {fmt((res.get('ragas') or {}).get('faithfulness'), 1)} |",
               f"| Answer relevancy (Ragas) | {fmt((res.get('ragas') or {}).get('answer_relevancy'), 1)} |",
               f"| Latency p50 / p95 ms | {fmt(a['p50_ms'])} / {fmt(a['p95_ms'])} |",
@@ -163,7 +216,9 @@ def render_md(res: dict) -> str:
 def gate(res: dict, baseline_path: str, tol: float = 0.02) -> list[str]:
     base = json.loads(Path(baseline_path).read_text())
     fails = []
-    for key, get in (("faithfulness", lambda r: (r.get("ragas") or {}).get("faithfulness")),
+    def faith(r):
+        return (r.get("judge") or {}).get("faithfulness") or (r.get("ragas") or {}).get("faithfulness")
+    for key, get in (("faithfulness", faith),
                      ("citation_precision", lambda r: (r.get("answers") or {}).get("citation_precision")),
                      ("recall@k", lambda r: r["retrieval"]["hybrid_rerank"]["recall@k"])):
         b, c = get(base), get(res)
@@ -173,7 +228,8 @@ def gate(res: dict, baseline_path: str, tol: float = 0.02) -> list[str]:
 
 
 def run(golden: str, k: int = 8, index_dir: str | None = None, llm: str | None = None,
-        answers: bool = True, ragas: bool = False) -> dict:
+        answers: bool = True, ragas: bool = False, judge: str | None = None, judge_chat=None) -> dict:
+    """judge: "ollama[:model]" to run the claim-level LLM judge; judge_chat overrides the client (tests)."""
     from labellens.retrieve import retrieve
     from labellens.retrieve.core import get_index
     items = load_golden(golden)
@@ -197,11 +253,32 @@ def run(golden: str, k: int = 8, index_dir: str | None = None, llm: str | None =
         llm_name = getattr(client, "name", type(client).__name__)
         if llm_name == "stub":
             warnings.append("StubLLM in use (no Ollama); answer metrics test the pipeline, not a model.")
-        a = Answerer(llm=client, retrieve_fn=lambda q, **kw: retrieve(q, k=kw.get("k", k), filters=kw.get("filters"), index=index))
-        res["answers"], rows = eval_answers(items, a)
+        last: list = []
+
+        def rfn(q, **kw):
+            out = retrieve(q, k=kw.get("k", k), filters=kw.get("filters"), index=index)
+            last[:] = list(out)
+            return out
+        a = Answerer(llm=client, retrieve_fn=rfn)
+        res["answers"], rows = eval_answers(items, a, last)
+        res["judge"] = None
+        if judge or judge_chat:
+            from . import judge as J
+            chat = judge_chat
+            if chat is None:
+                if not ollama_up():
+                    warnings.append("--judge requested but Ollama is not reachable; faithfulness not measured.")
+                else:
+                    model = judge.split(":", 1)[1] if ":" in judge else J.DEFAULT_MODEL
+                    chat = J.ollama_chat(model)
+            if chat is not None:
+                res["judge"] = J.eval_judge(rows, chat)
         res["ragas"] = eval_ragas(rows) if ragas and llm_name != "stub" else None
         res["per_question"] = rows
-    res["env"] = {"embedder": emb, "reranker": rr, "llm": llm_name, "warnings": warnings}
+    res["env"] = {"embedder": emb, "reranker": rr, "llm": llm_name,
+                  "judge": (res.get("judge") or {}).get("judge"), "warnings": warnings}
+    res["schema_version"] = 2
+    res["rows"] = build_rows(res)
     return res
 
 
@@ -214,13 +291,25 @@ def main(argv=None):
     ap.add_argument("--llm", default=None, help="stub | ollama[:model]")
     ap.add_argument("--no-answers", action="store_true")
     ap.add_argument("--ragas", action="store_true")
+    ap.add_argument("--judge", nargs="?", const="ollama:" + "qwen2.5:3b", default=None,
+                    help="claim-level LLM-judge faithfulness via Ollama (default ollama:qwen2.5:3b)")
     ap.add_argument("--out", default=str(ROOT))
     ap.add_argument("--gate", default=None, help="baseline results.json; exit 1 on a >2pt drop")
+    ap.add_argument("--refresh", action="store_true",
+                    help="no eval: add schema_version/rows to an existing <out>/results.json (results.md untouched)")
     a = ap.parse_args(argv)
+    if a.refresh:
+        jp = Path(a.out) / "results.json"
+        res = json.loads(jp.read_text())
+        res.setdefault("env", {}).setdefault("llm", "-")
+        res["schema_version"], res["rows"] = 2, build_rows(res)
+        jp.write_text(json.dumps(res, indent=2, default=str))
+        print(f"refreshed {jp}: {len(res['rows'])} rows")
+        return
     if not Path(a.golden).exists():
         from .generate import main as gen
         gen(["--db", a.db, "--out", a.golden])
-    res = run(a.golden, a.k, a.index, a.llm, not a.no_answers, a.ragas)
+    res = run(a.golden, a.k, a.index, a.llm, not a.no_answers, a.ragas, a.judge)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.md").write_text(render_md(res))

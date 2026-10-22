@@ -76,7 +76,18 @@ def test_run_end_to_end(fxdb):
     db, d = fxdb
     build_index(str(db), d / "index")
     save_golden(generate(str(db), total=30), d / "golden.jsonl")
-    res = run(str(d / "golden.jsonl"), k=8, index_dir=str(d / "index"), llm="stub")
+    def fake_judge(messages):
+        c = messages[0]["content"]
+        return json.dumps({"claims": ["The label states a fact here."]} if "Break the ANSWER" in c
+                          else {"verdicts": [{"supported": True}]})
+    res = run(str(d / "golden.jsonl"), k=8, index_dir=str(d / "index"), llm="stub", judge_chat=fake_judge)
+    assert res["schema_version"] == 2
+    systems = [r["system"] for r in res["rows"]]
+    assert systems[:4] == ["dense", "bm25", "hybrid", "hybrid_rerank"] and len(systems) == 5
+    assert all(0 <= r["recall_at_8"] <= 1 for r in res["rows"])
+    if res["judge"]:
+        assert res["rows"][4]["faithfulness"] == 1.0
+    assert json.loads(json.dumps(res, default=str))["rows"]
     assert set(res["retrieval"]) == {"dense", "bm25", "hybrid", "hybrid_rerank"}
     for r in res["retrieval"].values():
         assert 0 <= r["recall@k"] <= 1 and r["p95_ms"] >= r["p50_ms"]
@@ -89,3 +100,83 @@ def test_run_end_to_end(fxdb):
     worse["retrieval"]["hybrid_rerank"]["recall@k"] = res["retrieval"]["hybrid_rerank"]["recall@k"] + 0.5
     (d / "base2.json").write_text(json.dumps(worse))
     assert gate(res, str(d / "base2.json"))
+
+
+def test_section_diff_requires_substantive_change():
+    from evals.generate import g4_hint, section_diff
+    old = "Take one tablet daily with food and water. Do not crush or chew the tablets ever."
+    # case/spacing/punctuation only -> no change
+    assert section_diff(old, old.upper().replace(".", " ;")) == ([], [])
+    # short added sentence (< 8 words) -> not substantive
+    assert section_diff(old, old + " Store below 25 C.") == ([], [])
+    new = old + " Patients with severe renal impairment should not take this medicine at all."
+    added, removed = section_diff(old, new)
+    assert added and not removed
+    hint = g4_hint(added, removed, old, new)
+    assert hint.startswith("Patients with severe renal")
+
+
+def test_g4_items_have_hint_only_in_changed_text(fxdb):
+    from evals.generate import G4_MIN_WORDS, in_text, load, validate
+    db, _ = fxdb
+    items = [i for i in generate(str(db), total=30) if i.category == "G4"]
+    kept, _ = validate(items, str(db))
+    _, secs, _ = load(str(db))
+    for it in kept:
+        a, b = it.gold
+        ta, tb = secs[(a["set_id"], a["version"])][a["section"]], secs[(b["set_id"], b["version"])][b["section"]]
+        assert len(it.answer_hint.split()) >= G4_MIN_WORDS
+        assert in_text(it.answer_hint, ta) != in_text(it.answer_hint, tb)
+
+
+def test_validate_rejects_case_only_g4_hint(fxdb):
+    from evals.generate import validate
+    db, _ = fxdb
+    items = [i for i in generate(str(db), total=30) if i.category == "G4"]
+    if not items:
+        pytest.skip("fixture has no G4 changes")
+    bad = GoldItem(**{**items[0].__dict__, "id": "g4-bad", "answer_hint": "short hint"})
+    kept, dropped = validate([bad], str(db))
+    assert not kept and dropped
+
+
+def test_judge_faithfulness_with_fake_chat():
+    from evals import judge as J
+
+    def chat(messages):
+        c = messages[0]["content"]
+        if "Break the ANSWER" in c:
+            assert "[1]" not in c.split("ANSWER:")[1]  # citation markers stripped
+            return json.dumps({"claims": ["Drug X causes severe liver injury.", "Drug X cures baldness quickly."]})
+        return json.dumps({"verdicts": [{"claim": "a", "supported": True}, {"claim": "b", "supported": False}]})
+    rows = [{"question": "q?", "answer": "Drug X causes severe liver injury [1]. It cures baldness [1].",
+             "abstained": False, "cited_contexts": ["Drug X can cause severe liver injury."]},
+            {"question": "q2?", "answer": "x", "abstained": True, "cited_contexts": []}]
+    agg = J.eval_judge(rows, chat)
+    assert agg["faithfulness"] == 0.5 and agg["n_answers"] == 1 and agg["n_claims"] == 2
+    assert rows[0]["judge"]["claims"][1]["supported"] is False
+    assert J.judge_claims(chat, ["a b c"], []) == [False]  # no cited context -> unsupported
+    assert J._json("noise {\"claims\": [\"a b c\"]} tail") == {"claims": ["a b c"]}
+
+
+def test_review_sample(fxdb, tmp_path):
+    from evals.review import main as review
+    db, _ = fxdb
+    g = tmp_path / "g.jsonl"
+    save_golden(generate(str(db), total=30), g)
+    out = tmp_path / "r.md"
+    review(["--golden", str(g), "--db", str(db), "--out", str(out), "--n", "10"])
+    md = out.read_text()
+    assert md.count("\n## ") == 10 and "**Answer hint:**" in md and "**Gold:**" in md
+
+
+def test_tune_replay_applies_new_gates():
+    from evals.tune import replay
+    base = {"retrieved": [{"section": "34084-4", "score": 1.0}], "top_score": 1.0, "not_found": False,
+            "raw_answer": "Take it daily [1].",
+            "verification": [{"sentence": "Take it daily.", "cited": [1], "score": 0.9}]}
+    assert replay({**base, "question": "What is the dose of X?"}, None, 0.6, 0.5)[0] is False
+    # boxed-warning question citing a non-boxed section -> section_mismatch refusal
+    assert replay({**base, "question": "What is the boxed warning for X?"}, None, 0.6, 0.5)[0] is True
+    # NOT_FOUND anywhere in the output is a refusal
+    assert replay({**base, "question": "dose?", "raw_answer": "Take it daily [1]. NOT_FOUND"}, None, 0.6, 0.5)[0] is True
