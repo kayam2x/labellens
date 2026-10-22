@@ -62,3 +62,8 @@ Without the two new gates the parser alone leaked 4 G5 ("boxed warning for X" wh
 ## Integration (2026-10-22, integrator)
 - `OllamaLLM` now caps output: `num_predict` = `LABELLENS_MAX_TOKENS` (default 512) and a wall-clock stop after `LABELLENS_LLM_DEADLINE` s (default 600). Without it qwen2.5:3b looped for 50+ min on one eval question; the API would hang the same way. Test: `test_ollama_caps_generated_tokens`.
 - Live re-collection: the model says NOT_FOUND on 14/20 answerable test questions (12 with gold in context); repair retry fired 0 times. Answer rate 4/20 at shipped defaults vs 5/20 before. Old-prompt A/B on 4 refused items: 3 still NOT_FOUND, so the prompt's NOT_FOUND example is at most part of it. Worth trying: drop the NOT_FOUND example, or a 7B model.
+
+## Review pass (2026-10-22)
+- `/ask` `filters` was an unvalidated dict passed into retrieval. Now restricted to known `Filters` keys, strings <= 200 chars, lists of 1-20, `n_latest` 1-10, `latest` bool (422 otherwise). Tests: `test_ask_rejects_bad_filters`, `test_ask_accepts_valid_filters`, question > 2000 chars -> 422.
+- Added `test_injected_question_cannot_force_fabricated_citations` (out-of-range `[7]` dropped, unsupported claim fails the verifier -> abstain).
+- Still open: no concurrency limit on `/ask` (two parallel answers can OOM an 8 GB box); SSE error event echoes `str(e)` to the client.

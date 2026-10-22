@@ -144,32 +144,54 @@ def score(rows, ms, t, mdr):
         if r["answerable"] and not a:
             cp.append(M.citation_precision(cits, r["gold"]))
     return {"n": len(rows), "abstention_accuracy": M.mean([float(x) for x in ab]),
-            "balanced_accuracy": (M.mean(ans_ok) + M.mean(ref_ok)) / 2,
+            "balanced_accuracy": (M.mean(ans_ok) + M.mean(ref_ok)) / 2 if ans_ok and ref_ok else None,
             "answer_rate_answerable": M.mean(ans_ok), "refusal_rate_g5": M.mean(ref_ok),
             "citation_precision": M.mean(cp), "n_answered": len(cp),
             "by_cat": {c: M.mean(v) for c, v in sorted(by.items())}}
 
 
+def split_ids(golden: str, per_cat: int = 10):
+    """The tune/test split over the FULL planned sample, so a partial collection keeps every
+    question in the half it was assigned to (splitting only the collected rows would move them)."""
+    planned = [{"id": i.id, "category": i.category} for i in sample(load_golden(golden), per_cat)]
+    tune, test = split(planned)
+    return {r["id"] for r in tune}, {r["id"] for r in test}
+
+
 def report(a):
     rows = [json.loads(l) for l in RAW.read_text().splitlines() if l.strip()]
-    tune, test = split(rows)
-    tops = sorted({r["top_score"] for r in tune if r["top_score"] is not None})
-    ms_c = [None] + [(x + y) / 2 for x, y in zip(tops, tops[1:])]
-    grid = [(ms, t, mdr) for ms in ms_c for t in (0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8) for mdr in (0.25, 0.5, 0.75, 1.0)]
-    best = max(grid, key=lambda g: (round(score(tune, *g)["balanced_accuracy"], 6),
-                                    score(tune, *g)["citation_precision"] or 0))
+    tune_ids, test_ids = split_ids(a.golden, a.per_cat)
+    tune = [r for r in rows if r["id"] in tune_ids]
+    test = [r for r in rows if r["id"] in test_ids]
     default = (None, 0.6, 0.5)
+    complete = len(tune) == len(tune_ids)
+    if complete:
+        tops = sorted({r["top_score"] for r in tune if r["top_score"] is not None})
+        ms_c = [None] + [(x + y) / 2 for x, y in zip(tops, tops[1:])]
+        grid = [(ms, t, mdr) for ms in ms_c for t in (0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8) for mdr in (0.25, 0.5, 0.75, 1.0)]
+        best = max(grid, key=lambda g: (round(score(tune, *g)["balanced_accuracy"], 6),
+                                        score(tune, *g)["citation_precision"] or 0))
+    else:   # tuning on a partial half would be fitting to whichever questions happened to finish
+        best = default
     out = {"llm": rows[0]["llm"], "embedder": rows[0]["embedder"], "n": len(rows),
-           "n_tune": len(tune), "n_test": len(test),
+           "n_planned": len(tune_ids) + len(test_ids), "n_tune": len(tune), "n_test": len(test),
+           "collected": {"tune": {c: sum(r["category"] == c for r in tune) for c in sorted({r["category"] for r in rows})},
+                         "test": {c: sum(r["category"] == c for r in test) for c in sorted({r["category"] for r in rows})}},
+           "tuned": complete,
            "chosen": {"LABELLENS_MIN_SCORE": best[0], "LABELLENS_SUPPORT_THRESHOLD": best[1], "max_drop_rate": best[2]},
-           "tune": score(tune, *best), "test": score(test, *best), "test_defaults": score(test, *default),
+           "tune": score(tune, *best) if tune else None, "test": score(test, *best) if test else None,
+           "test_defaults": score(test, *default) if test else None,
+           "all_g5_defaults": score([r for r in rows if not r["answerable"]], *default),
            "latency_ms": {"p50": M.percentile([r["latency_ms"] for r in rows], 50),
                           "p95": M.percentile([r["latency_ms"] for r in rows], 95)},
            "tokens_per_query": M.mean([r["tokens"]["prompt"] + r["tokens"]["completion"] for r in rows]),
            "verifier_support_raw": M.mean([sum(s["score"] >= best[1] and bool(s["cited"]) for s in r["verification"]) / len(r["verification"])
                                            for r in rows if r["verification"]]),
            "not_found_rate": {"answerable": M.mean([float(r["not_found"]) for r in rows if r["answerable"]]),
-                              "G5": M.mean([float(r["not_found"]) for r in rows if not r["answerable"]])}}
+                              "test_answerable": M.mean([float(r["not_found"]) for r in test if r["answerable"]]),
+                              "G5": M.mean([float(r["not_found"]) for r in rows if not r["answerable"]])},
+           "repaired": sum(bool(r.get("repaired")) for r in rows),
+           "errors": sum(bool(r.get("error")) for r in rows)}
     (ROOT / "tune_results.json").write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))
 
@@ -181,7 +203,9 @@ def main(argv=None):
     c.add_argument("--golden", default=str(ROOT / "golden.jsonl"))
     c.add_argument("--llm", default="ollama:qwen2.5:3b")
     c.add_argument("--per-cat", type=int, default=10)
-    sub.add_parser("report")
+    r = sub.add_parser("report")
+    r.add_argument("--golden", default=str(ROOT / "golden.jsonl"))
+    r.add_argument("--per-cat", type=int, default=10)
     a = ap.parse_args(argv)
     collect(a) if a.cmd == "collect" else report(a)
 

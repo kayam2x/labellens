@@ -50,6 +50,19 @@ def test_ask_json(client):
 
 def test_ask_validation(client):
     assert client.post("/ask", json={"question": ""}).status_code == 422
+    assert client.post("/ask", json={"question": "x" * 2001}).status_code == 422
+
+
+@pytest.mark.parametrize("filters", [{"evil": 1}, {"drug": ["a"] * 21}, {"drug": "x" * 201},
+                                     {"n_latest": 1000}, {"latest": "yes"}, {"drug": {"$ne": 1}}])
+def test_ask_rejects_bad_filters(client, filters):
+    assert client.post("/ask", json={"question": "warfarin", "filters": filters, "stream": False}).status_code == 422
+
+
+def test_ask_accepts_valid_filters(client):
+    r = client.post("/ask", json={"question": "warfarin fluconazole", "stream": False,
+                                  "filters": {"drug": ["warfarin"], "section": "34073-7", "n_latest": 2}})
+    assert r.status_code == 200
 
 
 def test_label_and_diff(client):

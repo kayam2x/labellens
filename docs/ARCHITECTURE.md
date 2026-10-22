@@ -69,14 +69,14 @@ The default verifier checks content-word overlap between the sentence and the ci
 
 ## Evaluation
 
-300 golden questions, 60 per category (G1 warnings/interactions, G2 dosing/tables, G3 cross-drug, G4 changes, G5 should-refuse), generated from templates and checked automatically: each gold section must exist and contain the answer, drug names must be unambiguous, and G4 needs a real diff. Four retrieval baselines (`bm25`, `dense`, `hybrid`, `hybrid_rerank`) run on all 300. Answer-level metrics (abstention accuracy, answer rate, citation precision) come from a 100-question sample split into tune and test halves. `evals.run --gate baseline.json` fails CI if faithfulness, citation precision or reranked recall drops by more than 2 points.
+300 golden questions, 60 per category (G1 warnings/interactions, G2 dosing/tables, G3 cross-drug, G4 changes, G5 should-refuse), generated from templates and checked automatically: each gold section must exist and contain the answer, drug names must be unambiguous, and G4 needs a real diff. Four retrieval baselines (`bm25`, `dense`, `hybrid`, `hybrid_rerank`) run on the 240 answerable questions (G5 has no gold section). Answer-level metrics (abstention accuracy, answer rate, citation precision) come from a planned 100-question sample split into tune and test halves; the latest run collected 39 of them (see evals/results.md). CI runs a smoke eval on a fixture DB with stand-in models and `--gate evals/baseline_ci.json`, which fails if citation precision or reranked recall drops by more than 2 points on that fixture (it guards against code regressions, not real-model quality).
 
-Known weaknesses of the evals: the set is not hand-reviewed, template questions are easier than real ones, and the answer metrics rest on 50 test questions.
+Known weaknesses of the evals: the set is not hand-reviewed, template questions are easier than real ones, and the answer metrics rest on 20 answerable + 13 G5 test questions in the latest run.
 
 ## What I'd do next
 
 1. Try a 7B+ model for answers, then re-tune thresholds. Format-following is the bottleneck.
 2. Hand-review 100 golden items and add free-form questions written by people.
-3. Run the reranker on a GPU, or rerank 20 candidates instead of 50, to get latency under 5 s.
+3. Run the reranker on a GPU to win back the G1-G3 points lost by reranking only 20 candidates at 128 tokens.
 4. Wire the G4 diff into `/ask`, so a change answer cites both versions explicitly.
 5. Scale to all ~15k Rx labels on a Qdrant server with payload filters.

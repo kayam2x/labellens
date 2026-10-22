@@ -81,7 +81,7 @@ Fully offline mode (no model downloads): `LABELLENS_MODELS=fake LABELLENS_LLM=st
 
 Since the previous run: reranked recall@8 69.3 -> 86.7, version-change questions (G4) 15 -> 100, reranked p50 latency 15 s -> 2.1 s.
 
-Answer level (held-out test half, shipped gates; partial re-collection, see results.md): G5 refusal 100% (13/13), answer rate on answerable 20% (4/20), citation precision 58.3%, p50 139 s. The small model now says NOT_FOUND on 70% of answerable questions even with the gold section in context; that, not citation parsing, is the current bottleneck.
+Answer level (held-out test half, shipped gates; partial re-collection, see results.md): G5 refusal 100% (13/13), answer rate on answerable 20% (4/20), citation precision 58.3%, p50 141 s (`evals/tune_results.json`). The small model now says NOT_FOUND on 70% of answerable questions even with the gold section in context; that, not citation parsing, is the current bottleneck.
 
 <!-- end results -->
 
@@ -99,10 +99,10 @@ G1 warnings and interactions, G2 dosing and tables, G3 cross-drug comparison, G4
 ## Limitations
 
 - **The golden set is template-generated and auto-validated, not hand-reviewed.** Template questions are more lexical than real ones, so G1/G2 recall near 100% overstates real-world performance.
-- **Small sample for answer metrics.** They come from 100 questions (50 tune, 50 test). One question moves the answer rate by 5 points.
+- **Small, partial sample for answer metrics.** The plan is 100 questions (50 tune, 50 test); the latest run collected only 39 (the test half's 20 answerable + 19 G5), so thresholds were not re-tuned. One question moves the answer rate by 5 points.
 - **The 3B model abstains a lot.** It is safe (no G5 question was answered) but it answers only a minority of answerable questions. A 7B+ model is the obvious next step.
-- **Slow on CPU.** Reranking 50 candidates takes about 15 s per query, and a full answer takes over a minute on 2 cores. A GPU or a smaller candidate pool fixes most of this.
-- **"What changed" is the weakest category.** Retrieval has to surface both versions of a section; it now routes change questions to the two newest versions, but G4 recall is still low.
+- **Slow on CPU.** Reranked retrieval is ~2.1 s p50 (20 candidates, int8), but a full answer from the 3B model takes about 2 minutes on 2 cores. A GPU fixes most of this.
+- **G4 = 100% depends on template wording.** Change questions that name both versions and the section are routed straight to those versions, so every mode scores 100% on them. Free-form change questions fall back to the two newest versions and are not measured. Cross-drug questions (G3, 57%) are now the weakest category.
 - **Scope.** 500 labels, Rx only, English, no images. Not a drug-interaction checker and not clinical decision support.
 
 ## Repo map

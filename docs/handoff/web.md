@@ -54,3 +54,4 @@ Risks / open:
 - Example set_ids for the diff page are hard-coded (`lib/api.ts` `DIFF_EXAMPLES`). If the integrator rebuilds the DB with a different subset, update them. The API has no label search endpoint; a `/labels?q=` would let the diff page search by drug name.
 - `evals/results.md` Notes still describe the old citation parser (evals owner).
 - Stop only abandons the stream client-side; the server keeps generating.
+- Review pass 2026-10-22: metrics screenshots (metrics-1440, -1440-full, -390) were from the 2026-10-17 run; retaken against the live API with current results. Chat/abstain/diff screenshots match the current UI.

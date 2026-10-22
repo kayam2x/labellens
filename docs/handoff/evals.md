@@ -45,3 +45,9 @@
 - Answer re-collection is PARTIAL (39/100: test-half answerable complete, 13/30 test G5, 6 tune G5). Old raw data kept as `answers_raw_v1.jsonl` / `tune_results_v1.json`. `python -m evals.tune collect` resumes; `tune report` needs the full 100 before its tuning numbers mean anything.
 - Judge faithfulness not run (too few answers, ~200 s each).
 - Don't run evals in parallel on this box: one OOM kill during collect.
+
+## Review pass (2026-10-22, skeptical reviewer)
+- `evals.tune report` split the *collected* rows, so with a partial collection questions moved between tune and test halves and the published test-half numbers could not be reproduced by the documented command. It now splits the full planned sample (`split_ids`), skips tuning when the tune half is incomplete (uses shipped defaults, `"tuned": false`), and records `collected`, `all_g5_defaults`, `not_found_rate.test_answerable`, `repaired`, `errors`. `evals/tune_results.json` is regenerated from the 39-row run and is now the source for every answer number in results.md / README (previous run stays in `tune_results_v1.json`).
+- Corrected numbers: answer latency p50/p95 139/238 s -> 141/247 s, tokens/query 3011 -> 3118 (all 39 rows). "Gold section in context" for 12/14 NOT_FOUND holds at label+section level; exact gold version only 5/14.
+- CI gate was a no-op: `evals/baseline_ci.json` did not exist, so `--gate` was never passed. Added it (fixture DB + fake models, deterministic: recall 1.0, citation precision 0.6875); the gate passes against itself.
+- Test added: `test_tune_split_ids_come_from_full_planned_sample`.

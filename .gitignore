@@ -12,3 +12,4 @@ models/
 huggingface/
 *.safetensors
 .env
+*.tsbuildinfo

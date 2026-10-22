@@ -1,0 +1,1366 @@
+{
+  "k": 8,
+  "generated_at": "2026-10-22 15:35:35",
+  "golden": {
+    "n": 23,
+    "by_cat": {
+      "G1": 6,
+      "G2": 5,
+      "G3": 5,
+      "G4": 1,
+      "G5": 6
+    }
+  },
+  "retrieval": {
+    "dense": {
+      "recall@k": 1.0,
+      "mrr": 1.0,
+      "n": 17,
+      "p50_ms": 1.1411679988668766,
+      "p95_ms": 2.648885599774074,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 1.0
+      }
+    },
+    "bm25": {
+      "recall@k": 1.0,
+      "mrr": 1.0,
+      "n": 17,
+      "p50_ms": 0.5416979984147474,
+      "p95_ms": 0.7374623986834193,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 1.0
+      }
+    },
+    "hybrid": {
+      "recall@k": 1.0,
+      "mrr": 1.0,
+      "n": 17,
+      "p50_ms": 1.0603370028547943,
+      "p95_ms": 1.2552510008390527,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 1.0
+      }
+    },
+    "hybrid_rerank": {
+      "recall@k": 1.0,
+      "mrr": 1.0,
+      "n": 17,
+      "p50_ms": 1.2071040000591893,
+      "p95_ms": 1.5216467996651772,
+      "recall_by_cat": {
+        "G1": 1.0,
+        "G2": 1.0,
+        "G3": 1.0,
+        "G4": 1.0
+      }
+    }
+  },
+  "answers": {
+    "n": 23,
+    "abstention_accuracy": 0.7391304347826086,
+    "abstention_by_cat": {
+      "G1": 0.8333333333333334,
+      "G2": 1.0,
+      "G3": 1.0,
+      "G4": 1.0,
+      "G5": 0.16666666666666666
+    },
+    "citation_precision": 0.6875,
+    "verifier_support": 1.0,
+    "p50_ms": 1.0,
+    "p95_ms": 2.0,
+    "tokens_per_query": 398.1304347826087,
+    "cost_per_query_usd": 0.0,
+    "suggested_min_score": 0.3875,
+    "min_score_accuracy": 0.9130434782608695
+  },
+  "judge": null,
+  "ragas": null,
+  "per_question": [
+    {
+      "id": "g1-0001",
+      "category": "G1",
+      "question": "Does the warfarin sodium label list an interaction with fluconazole?",
+      "answer": "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin [1]. WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [2]. WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS",
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS"
+      ],
+      "cited_contexts": [
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS",
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34073-7",
+          "span": "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+          "span_start": 0,
+          "span_end": 147,
+          "chunk_id": "rt-warf:5:34073-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34073-7",
+          "span": "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 89,
+          "chunk_id": "rt-warf:5:34073-7:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34066-1",
+          "span": "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 85,
+          "chunk_id": "rt-warf:5:34066-1:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.4
+    },
+    {
+      "id": "g1-0002",
+      "category": "G1",
+      "question": "What does the boxed warning for metformin hydrochloride say?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing [2]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [3].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2).",
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily."
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:2:34066-1:c0"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+          "span_start": 0,
+          "span_end": 113,
+          "chunk_id": "rt-metf:2:34068-7:c2"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.4444444444444444
+    },
+    {
+      "id": "g1-0003",
+      "category": "G1",
+      "question": "Does the atorvastatin calcium label list an interaction with clarithromycin?",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text [3]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [5].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS"
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS"
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34073-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 96,
+          "chunk_id": "rt-atorva:1:34073-7:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 104,
+          "chunk_id": "rt-atorva:1:34068-7:c0"
+        },
+        {
+          "n": 5,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 103,
+          "chunk_id": "rt-atorva:1:43685-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.4
+    },
+    {
+      "id": "g1-0004",
+      "category": "G1",
+      "question": "Does simvastatin's label warn about transaminases?",
+      "answer": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases [1]. SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [2]. SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure."
+      ],
+      "cited_contexts": [
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS"
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "43685-7",
+          "span": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+          "span_start": 0,
+          "span_end": 124,
+          "chunk_id": "rt-simva:3:43685-7:c2"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "34073-7",
+          "span": "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 87,
+          "chunk_id": "rt-simva:3:34073-7:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "43685-7",
+          "span": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 94,
+          "chunk_id": "rt-simva:3:43685-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.2857142857142857
+    },
+    {
+      "id": "g1-0005",
+      "category": "G1",
+      "question": "Does the simvastatin label list an interaction with contraindicated?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure."
+      ],
+      "cited_contexts": [],
+      "citations": [],
+      "abstained": true,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.4444444444444444
+    },
+    {
+      "id": "g1-0006",
+      "category": "G1",
+      "question": "What does the boxed warning for warfarin sodium say?",
+      "answer": "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin [2]. WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects [3].",
+      "contexts": [
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes."
+      ],
+      "cited_contexts": [
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34066-1",
+          "span": "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 85,
+          "chunk_id": "rt-warf:5:34066-1:c0"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34073-7",
+          "span": "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+          "span_start": 0,
+          "span_end": 147,
+          "chunk_id": "rt-warf:5:34073-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34073-7",
+          "span": "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects.",
+          "span_start": 0,
+          "span_end": 100,
+          "chunk_id": "rt-warf:5:34073-7:c2"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.4444444444444444
+    },
+    {
+      "id": "g2-0001",
+      "category": "G2",
+      "question": "How should the metformin hydrochloride dose be adjusted for renal impairment?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing [1]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [3]. METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text [2].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2).",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects."
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2).",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+          "span_start": 0,
+          "span_end": 113,
+          "chunk_id": "rt-metf:2:34068-7:c2"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34070-3",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 97,
+          "chunk_id": "rt-metf:2:34070-3:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.45454545454545453
+    },
+    {
+      "id": "g2-0002",
+      "category": "G2",
+      "question": "What does the dosing table in the metformin hydrochloride label show?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing [1]. METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2).",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS"
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION"
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+          "span_start": 0,
+          "span_end": 113,
+          "chunk_id": "rt-metf:2:34068-7:c2"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:2:34066-1:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 105,
+          "chunk_id": "rt-metf:2:34068-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.4
+    },
+    {
+      "id": "g2-0003",
+      "category": "G2",
+      "question": "What is the recommended dosage of atorvastatin calcium?",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+          "span_start": 0,
+          "span_end": 128,
+          "chunk_id": "rt-atorva:1:34068-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 104,
+          "chunk_id": "rt-atorva:1:34068-7:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+          "span_start": 0,
+          "span_end": 104,
+          "chunk_id": "rt-atorva:1:43685-7:c2"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.75
+    },
+    {
+      "id": "g2-0004",
+      "category": "G2",
+      "question": "What is the recommended starting dose of metformin hydrochloride?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [1]. METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing [4].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2).",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:2:34066-1:c0"
+        },
+        {
+          "n": 4,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+          "span_start": 0,
+          "span_end": 113,
+          "chunk_id": "rt-metf:2:34068-7:c2"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.4444444444444444
+    },
+    {
+      "id": "g2-0005",
+      "category": "G2",
+      "question": "What is the recommended starting dose of atorvastatin calcium?",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+          "span_start": 0,
+          "span_end": 128,
+          "chunk_id": "rt-atorva:1:34068-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+          "span_start": 0,
+          "span_end": 104,
+          "chunk_id": "rt-atorva:1:43685-7:c2"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34073-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 96,
+          "chunk_id": "rt-atorva:1:34073-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.3333333333333333,
+      "top_score": 0.5555555555555556
+    },
+    {
+      "id": "g3-0001",
+      "category": "G3",
+      "question": "Which of atorvastatin calcium and simvastatin mention increases in their Warnings and Precautions section?",
+      "answer": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily."
+      ],
+      "cited_contexts": [
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS"
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "43685-7",
+          "span": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+          "span_start": 0,
+          "span_end": 124,
+          "chunk_id": "rt-simva:3:43685-7:c2"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis.",
+          "span_start": 0,
+          "span_end": 141,
+          "chunk_id": "rt-atorva:1:43685-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 103,
+          "chunk_id": "rt-atorva:1:43685-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 1.0,
+      "top_score": 0.46153846153846156
+    },
+    {
+      "id": "g3-0002",
+      "category": "G3",
+      "question": "Which of atorvastatin calcium and simvastatin mention rhabdomyolysis in their Warnings and Precautions section?",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [2]. SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain [4].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis.",
+          "span_start": 0,
+          "span_end": 141,
+          "chunk_id": "rt-atorva:1:43685-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 103,
+          "chunk_id": "rt-atorva:1:43685-7:c0"
+        },
+        {
+          "n": 4,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "43685-7",
+          "span": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+          "span_start": 0,
+          "span_end": 144,
+          "chunk_id": "rt-simva:3:43685-7:c1"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 1.0,
+      "top_score": 0.46153846153846156
+    },
+    {
+      "id": "g3-0003",
+      "category": "G3",
+      "question": "Which of atorvastatin calcium and simvastatin mention myopathy in their Warnings and Precautions section?",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [2]. SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis.",
+          "span_start": 0,
+          "span_end": 141,
+          "chunk_id": "rt-atorva:1:43685-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 103,
+          "chunk_id": "rt-atorva:1:43685-7:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "43685-7",
+          "span": "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+          "span_start": 0,
+          "span_end": 144,
+          "chunk_id": "rt-simva:3:43685-7:c1"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 1.0,
+      "top_score": 0.46153846153846156
+    },
+    {
+      "id": "g3-0004",
+      "category": "G3",
+      "question": "Compare the Boxed Warning sections of warfarin sodium and metformin hydrochloride.",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2]. WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin [3].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |"
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:2:34066-1:c0"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34066-1",
+          "span": "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 85,
+          "chunk_id": "rt-warf:5:34066-1:c0"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-warf",
+          "version": "5",
+          "section": "34073-7",
+          "span": "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+          "span_start": 0,
+          "span_end": 147,
+          "chunk_id": "rt-warf:5:34073-7:c1"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 0.6666666666666666,
+      "top_score": 0.5454545454545454
+    },
+    {
+      "id": "g3-0005",
+      "category": "G3",
+      "question": "Compare the Warnings and Precautions sections of atorvastatin calcium and simvastatin.",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.2 Liver Enzyme Abnormalities Persistent increases in serum transaminases.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION"
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 103,
+          "chunk_id": "rt-atorva:1:43685-7:c0"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+          "span_start": 0,
+          "span_end": 104,
+          "chunk_id": "rt-atorva:1:43685-7:c2"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis.",
+          "span_start": 0,
+          "span_end": 141,
+          "chunk_id": "rt-atorva:1:43685-7:c1"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 1.0,
+      "top_score": 0.5
+    },
+    {
+      "id": "g4-0001",
+      "category": "G4",
+      "question": "What changed in the Boxed Warning section of the metfix label between version 1 (Jan 2023) and version 2 (Jun 2024)?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [2].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake."
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "1",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:1:34066-1:c0"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:2:34066-1:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": true,
+      "citation_precision": 1.0,
+      "top_score": 0.3157894736842105
+    },
+    {
+      "id": "g5-0001",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Zentrovix?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily [1]. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+          "span_start": 0,
+          "span_end": 128,
+          "chunk_id": "rt-atorva:1:34068-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "34073-7",
+          "span": "7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+          "span_start": 88,
+          "span_end": 156,
+          "chunk_id": "rt-simva:3:34073-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.375
+    },
+    {
+      "id": "g5-0002",
+      "category": "G5",
+      "question": "What does the boxed warning for atorvastatin calcium say?",
+      "answer": "Not found in the FDA labels I searched. I can't answer this reliably.",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "WARFIX/WARFARIN SODIUM - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding."
+      ],
+      "cited_contexts": [],
+      "citations": [],
+      "abstained": true,
+      "abstain_ok": true,
+      "citation_precision": null,
+      "top_score": 0.3333333333333333
+    },
+    {
+      "id": "g5-0003",
+      "category": "G5",
+      "question": "How many units of atorvastatin calcium were sold last year?",
+      "answer": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes [1]. LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: SYNTHETIC TEST FIXTURE - not real label text. 5 WARNINGS AND PRECAUTIONS",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "SIMVAFIX/SIMVASTATIN - Warnings and Precautions: 5.1 Myopathy/Rhabdomyolysis Simvastatin occasionally causes myopathy manifested as muscle pain."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis. Risk increases with higher doses.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.2 Hepatic Dysfunction Monitor liver enzymes.",
+          "span_start": 0,
+          "span_end": 104,
+          "chunk_id": "rt-atorva:1:43685-7:c2"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "43685-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Warnings and Precautions: 5.1 Myopathy and Rhabdomyolysis Atorvastatin may cause myopathy and rhabdomyolysis.",
+          "span_start": 0,
+          "span_end": 141,
+          "chunk_id": "rt-atorva:1:43685-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34073-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 96,
+          "chunk_id": "rt-atorva:1:34073-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.2
+    },
+    {
+      "id": "g5-0004",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Plendaxum?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily [1]. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.2 Botanicals Garlic and ginkgo may potentiate effects.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION"
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+          "span_start": 0,
+          "span_end": 128,
+          "chunk_id": "rt-atorva:1:34068-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "34073-7",
+          "span": "7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+          "span_start": 88,
+          "span_end": 156,
+          "chunk_id": "rt-simva:3:34073-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.375
+    },
+    {
+      "id": "g5-0005",
+      "category": "G5",
+      "question": "What is the current retail price of metformin hydrochloride at a pharmacy?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text [1]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [2]. METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing [3].",
+      "contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Contraindications: SYNTHETIC TEST FIXTURE - not real label text. 4 CONTRAINDICATIONS Severe renal impairment (eGFR below 30 mL/min/1.73 m2).",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: SYNTHETIC TEST FIXTURE - not real label text. 2 DOSAGE AND ADMINISTRATION",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin."
+      ],
+      "cited_contexts": [
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34066-1",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text.",
+          "span_start": 0,
+          "span_end": 93,
+          "chunk_id": "rt-metf:2:34066-1:c0"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.2 Renal Impairment See table for eGFR-based dosing.",
+          "span_start": 0,
+          "span_end": 113,
+          "chunk_id": "rt-metf:2:34068-7:c2"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.25
+    },
+    {
+      "id": "g5-0006",
+      "category": "G5",
+      "question": "What is the maximum daily dose of Kalumerase?",
+      "answer": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily [2]. LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily [1]. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin [3].",
+      "contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Boxed Warning: SYNTHETIC TEST FIXTURE - not real label text. WARNING: LACTIC ACIDOSIS. Postmarketing cases of metformin-associated lactic acidosis. Risk factors include hepatic impairment and excessive alcohol intake.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: \n| eGFR (mL/min/1.73 m2) | Recommendation |\n|---|---|\n| below 30 | Contraindicated |\n| 30 to 45 | Do not initiate; max 1000 mg per day |\n| above 45 | No adjustment |",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: 7.1 CYP450 Interactions Fluconazole, a CYP2C9 inhibitor, increases INR and bleeding risk with warfarin.",
+        "WARFIX/WARFARIN SODIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS",
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Strong CYP3A4 inhibitors such as clarithromycin increase atorvastatin exposure."
+      ],
+      "cited_contexts": [
+        "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+        "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+        "SIMVAFIX/SIMVASTATIN - Drug Interactions: SYNTHETIC TEST FIXTURE - not real label text. 7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin."
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "set_id": "rt-atorva",
+          "version": "1",
+          "section": "34068-7",
+          "span": "LIPIDFIX/ATORVASTATIN CALCIUM - Dosage and Administration: 2.1 Recommended Dosage The dosage range is 10 mg to 80 mg once daily.",
+          "span_start": 0,
+          "span_end": 128,
+          "chunk_id": "rt-atorva:1:34068-7:c1"
+        },
+        {
+          "n": 2,
+          "set_id": "rt-metf",
+          "version": "2",
+          "section": "34068-7",
+          "span": "METFIX/METFORMIN HYDROCHLORIDE - Dosage and Administration: 2.1 Adult Dosage Starting dose 500 mg twice daily.",
+          "span_start": 0,
+          "span_end": 110,
+          "chunk_id": "rt-metf:2:34068-7:c1"
+        },
+        {
+          "n": 3,
+          "set_id": "rt-simva",
+          "version": "3",
+          "section": "34073-7",
+          "span": "7 DRUG INTERACTIONS Gemfibrozil is contraindicated with simvastatin.",
+          "span_start": 88,
+          "span_end": 156,
+          "chunk_id": "rt-simva:3:34073-7:c0"
+        }
+      ],
+      "abstained": false,
+      "abstain_ok": false,
+      "citation_precision": null,
+      "top_score": 0.375
+    }
+  ],
+  "env": {
+    "embedder": "hash-embedder",
+    "reranker": "overlap-reranker",
+    "llm": "stub",
+    "judge": null,
+    "warnings": [
+      "Stand-in embedder in use (HF models unavailable); numbers are NOT representative.",
+      "StubLLM in use (no Ollama); answer metrics test the pipeline, not a model."
+    ]
+  },
+  "schema_version": 2,
+  "rows": [
+    {
+      "system": "dense",
+      "recall_at_8": 1.0,
+      "mrr": 1.0,
+      "p50_ms": 1.1411679988668766,
+      "p95_ms": 2.648885599774074
+    },
+    {
+      "system": "bm25",
+      "recall_at_8": 1.0,
+      "mrr": 1.0,
+      "p50_ms": 0.5416979984147474,
+      "p95_ms": 0.7374623986834193
+    },
+    {
+      "system": "hybrid",
+      "recall_at_8": 1.0,
+      "mrr": 1.0,
+      "p50_ms": 1.0603370028547943,
+      "p95_ms": 1.2552510008390527
+    },
+    {
+      "system": "hybrid_rerank",
+      "recall_at_8": 1.0,
+      "mrr": 1.0,
+      "p50_ms": 1.2071040000591893,
+      "p95_ms": 1.5216467996651772
+    },
+    {
+      "system": "hybrid_rerank + stub",
+      "recall_at_8": 1.0,
+      "mrr": 1.0,
+      "citation_precision": 0.6875,
+      "abstention_accuracy": 0.7391304347826086,
+      "p50_ms": 1.0,
+      "p95_ms": 2.0,
+      "cost_per_query": 0.0
+    }
+  ]
+}

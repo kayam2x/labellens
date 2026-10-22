@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sse_starlette.sse import EventSourceResponse
 
 from labellens.answer import Answerer
@@ -18,10 +18,37 @@ from . import store
 REPO = Path(__file__).resolve().parents[3]
 
 
+_FILTER_KEYS = {"drug", "section", "set_id", "version", "as_of", "versions", "latest", "n_latest", "kind"}
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     filters: dict | None = None      # e.g. {"drug": "warfarin", "section": "34073-7"}
     stream: bool = True
+
+    @field_validator("filters")
+    @classmethod
+    def _check_filters(cls, f):
+        """Only known Filters fields, short strings, small lists: keeps a client from sending
+        arbitrary kwargs or a 10^6-item OR-list into retrieval."""
+        if f is None:
+            return f
+        unknown = set(f) - _FILTER_KEYS
+        if unknown:
+            raise ValueError(f"unknown filter keys: {sorted(unknown)}")
+        for k, v in f.items():
+            if k == "latest":
+                if not isinstance(v, bool):
+                    raise ValueError("latest must be a boolean")
+            elif k == "n_latest":
+                if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 10:
+                    raise ValueError("n_latest must be an integer 1-10")
+            else:
+                vals = [v] if isinstance(v, str) else v
+                if not isinstance(vals, list) or not 1 <= len(vals) <= 20 or \
+                        not all(isinstance(x, str) and 0 < len(x) <= 200 for x in vals):
+                    raise ValueError(f"{k} must be a string or a list of 1-20 strings (<=200 chars)")
+        return f
 
 
 class _Stats:

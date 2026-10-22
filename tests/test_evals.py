@@ -180,3 +180,18 @@ def test_tune_replay_applies_new_gates():
     assert replay({**base, "question": "What is the boxed warning for X?"}, None, 0.6, 0.5)[0] is True
     # NOT_FOUND anywhere in the output is a refusal
     assert replay({**base, "question": "dose?", "raw_answer": "Take it daily [1]. NOT_FOUND"}, None, 0.6, 0.5)[0] is True
+
+
+
+def test_tune_split_ids_come_from_full_planned_sample(monkeypatch):
+    # A partial collection must keep each question in the half the full plan assigned it to.
+    import types
+    import evals.tune as T
+    items = [types.SimpleNamespace(id=f"{c.lower()}-{n:04d}", category=c) for c in ("G1", "G5") for n in range(10)]
+    monkeypatch.setattr(T, "load_golden", lambda path: items)
+    tune_ids, test_ids = T.split_ids("unused", per_cat=10)
+    assert len(tune_ids) == len(test_ids) == 10 and not tune_ids & test_ids
+    collected = [{"id": i} for i in sorted(test_ids)[:4]]          # only part of the test half finished
+    naive_tune, _ = T.split([dict(r, category=r["id"][:2].upper()) for r in collected])
+    assert {r["id"] for r in naive_tune} & test_ids                 # re-splitting the subset would leak
+    assert all(r["id"] in test_ids for r in collected)
