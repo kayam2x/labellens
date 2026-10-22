@@ -15,10 +15,12 @@ class LLMClient(Protocol):
 
 class OllamaLLM:
     """Streams from a local Ollama server (/api/chat)."""
-    def __init__(self, model: str | None = None, host: str | None = None, timeout: float = 120):
+    def __init__(self, model: str | None = None, host: str | None = None, timeout: float | None = None):
         self.model = model or os.getenv("LABELLENS_OLLAMA_MODEL", "qwen2.5:7b-instruct")
         self.host = (host or os.getenv("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
-        self.timeout = timeout
+        # read timeout covers prompt evaluation before the first token: ~3k prompt tokens on a
+        # 2-core CPU can take >120 s, so the default is 300 s (LABELLENS_LLM_TIMEOUT)
+        self.timeout = timeout or float(os.getenv("LABELLENS_LLM_TIMEOUT", "300"))
         self.name = f"ollama:{self.model}"
         self.last_usage: dict = {}
         # hard cap on generated tokens: without it a degenerate repetition loop runs forever

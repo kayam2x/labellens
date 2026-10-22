@@ -84,6 +84,7 @@ def test_stream_yields_tokens_then_final():
 
 # ---- robust citation parsing (qwen2.5:3b formats) ----
 from labellens.answer import parse_answer, normalize_citations
+from labellens.answer.verify import has_citations
 
 
 def _cites(text):
@@ -194,3 +195,52 @@ def test_injected_question_cannot_force_fabricated_citations():
     assert r["abstained"] and r["citations"] == []
     vr = verify("Warfarin is completely safe in pregnancy [7].", [to_chunk(c) for c in CHUNKS])
     assert vr.sentences[0].cited == [] and not vr.sentences[0].supported
+
+
+# ---- review fixes: false citation attachments --------------------------------------
+
+def test_inline_enumeration_is_not_a_citation():
+    out = _cites("Common reactions include (1) nausea and (2) headache [2].")
+    assert out == [("Common reactions include nausea and headache.", [2])]
+    # a lone mid-sentence (1) is still a citation
+    assert normalize_citations("inhibits CYP2C9 (1) and may") == "inhibits CYP2C9 [1] and may"
+
+
+def test_placeholder_sentence_does_not_inherit_neighbour_citation():
+    chunks = [to_chunk(c) for c in CHUNKS]
+    vr = verify("Fluconazole may increase warfarin exposure [1]. Monitor INR closely [n].", chunks)
+    assert [s.supported for s in vr.sentences] == [True, False]
+    assert not has_citations("Monitor INR closely [n].")
+
+
+def test_claim_about_other_drug_not_supported_by_wrong_label():
+    chunks = [Chunk(text="Treatment-emergent adverse reactions occurred in their Adverse Reactions section.",
+                    set_id="v", drug_names=["Venlafaxine"]),
+              Chunk(text="Tamsulosin capsules adverse reactions.", set_id="t", drug_names=["Tamsulosin Hydrochloride"])]
+    vr = verify("Tamsulosin mentions treatment-emergent adverse reactions [1].", chunks)
+    assert not vr.sentences[0].supported
+    vr = verify("Venlafaxine mentions treatment-emergent adverse reactions [1].", chunks)
+    assert vr.sentences[0].supported
+
+
+def test_only_supporting_sources_are_kept_on_a_sentence():
+    chunks = [to_chunk(c) for c in CHUNKS]
+    r = Answerer(llm=FixedLLM("Fluconazole may increase warfarin exposure [1][2]."),
+                 retrieve_fn=fake_retrieve).ask("fluconazole?")
+    assert not r["abstained"]
+    assert [c["n"] for c in r["citations"]] == [1] and r["answer"].endswith("[1].")
+    assert verify("Fluconazole may increase warfarin exposure [1][2].", chunks).sentences[0].cited == [1]
+
+
+def test_llm_failure_abstains_instead_of_raising():
+    class Boom:
+        name = "boom"
+        def stream(self, messages, chunks):
+            raise TimeoutError("read timed out")
+            yield ""
+    r = Answerer(llm=Boom(), retrieve_fn=fake_retrieve).ask("fluconazole?")
+    assert r["abstained"] and r["abstain_reason"] == "llm_error" and r["citations"] == []
+
+
+def test_answer_prefix_is_stripped():
+    assert _cites("Answer: Monitor INR closely [1].") == [("Monitor INR closely.", [1])]

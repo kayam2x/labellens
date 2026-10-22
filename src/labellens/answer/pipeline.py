@@ -74,16 +74,23 @@ class Answerer:
             return
         msgs = build_messages(question, chunks)
         parts = []
-        for tok in self.llm.stream(msgs, chunks):
-            parts.append(tok)
-            yield "token", tok
+        try:
+            for tok in self.llm.stream(msgs, chunks):
+                parts.append(tok)
+                yield "token", tok
+        except Exception as e:  # noqa: BLE001 - model down/timeout/404: refuse, never 500 or half-answer
+            yield "final", self._response(None, chunks, t0, "llm_error", raw=f"{type(e).__name__}: {e}"[:300])
+            return
         raw = "".join(parts).strip()
         self._usage = dict(getattr(self.llm, "last_usage", {}) or {})
         self._repaired = False
         if raw and "NOT_FOUND" not in raw and self.repair and not has_citations(raw):
             # one cheap retry with a format reminder; tokens are not streamed (the API
             # replaces streamed tokens with the verified answer anyway)
-            retry = "".join(self.llm.stream(build_repair_messages(msgs, raw), chunks)).strip()
+            try:
+                retry = "".join(self.llm.stream(build_repair_messages(msgs, raw), chunks)).strip()
+            except Exception:  # noqa: BLE001
+                retry = raw   # keep the first answer; the verifier decides
             u = getattr(self.llm, "last_usage", {}) or {}
             for k in ("prompt", "completion"):
                 self._usage[k] = self._usage.get(k, 0) + u.get(k, 0)

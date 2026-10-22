@@ -76,9 +76,26 @@ def _expand(nums: str) -> list[int]:
     return out
 
 
+# Inline enumerations "(1) nausea, (2) headache" are list labels, not citations: a run of
+# "(1) word ... (2) word" on one line is stripped before parenthesised numbers are read.
+_ENUM_PAREN = re.compile(r"\((\d)\)\s+(?=[A-Za-z])")
+
+
+def _strip_inline_enums(text: str) -> str:
+    def line(ln: str) -> str:
+        nums = [int(m[1]) for m in _ENUM_PAREN.finditer(ln)]
+        if len(nums) >= 2 and nums[:2] == [nums[0], nums[0] + 1] and nums[0] in (1, 2):
+            return _ENUM_PAREN.sub("", ln)
+        return ln
+    return "\n".join(line(ln) for ln in text.split("\n"))
+
+
 def normalize_citations(text: str) -> str:
     def rep(m): return "".join(f"[{n}]" for n in _expand(m[1]))
-    text = _PLACEHOLDER.sub("", text)
+    # "[n]" is the model admitting it has no source: mark the sentence with the invalid
+    # source 0 so it cannot inherit a neighbour's citation and is never supported
+    text = _PLACEHOLDER.sub("[0]", text)
+    text = _strip_inline_enums(text)
     text = _BRACKET.sub(rep, text)
     text = _PAREN_SRC.sub(rep, text)
     return _PAREN.sub(rep, text)
@@ -94,7 +111,7 @@ class ParsedSentence:
 
 def parse_answer(answer: str) -> list[ParsedSentence]:
     """Split an answer into sentences, attaching leading or trailing citation groups."""
-    text = normalize_citations(answer.strip())
+    text = normalize_citations(re.sub(r"^\s*answer\s*:\s*", "", answer.strip(), flags=re.I))
     leading = bool(re.match(r"\s*\[\d+\]", text))   # answer style: markers before sentences
     out: list[ParsedSentence] = []
     for para in re.split(r"\n+", text):
@@ -160,7 +177,7 @@ def parse_answer(answer: str) -> list[ParsedSentence]:
 
 def has_citations(answer: str) -> bool:
     """True if at least one sentence with content words carries a citation."""
-    return any(p.cited and content_words(p.text) for p in parse_answer(answer))
+    return any(any(n >= 1 for n in p.cited) and content_words(p.text) for p in parse_answer(answer))
 
 
 def content_words(s: str) -> set[str]:
@@ -216,6 +233,29 @@ def get_scorer(name: str | None = None) -> tuple[Scorer, float]:
     return lexical_score, float(os.getenv("LABELLENS_SUPPORT_THRESHOLD", "0.6"))
 
 
+_SALT = {"hydrochloride", "sodium", "potassium", "calcium", "acetate", "sulfate", "phosphate",
+         "tablets", "injection", "extended", "release", "and", "oral", "solution", "capsules"}
+
+
+def _drug_terms(chunks: list[Chunk]) -> dict[str, set[int]]:
+    """Distinctive drug-name words (>= 5 letters, not salts) -> indices of chunks they belong to."""
+    out: dict[str, set[int]] = {}
+    for i, c in enumerate(chunks, 1):
+        for name in c.drug_names or []:
+            for w in re.findall(r"[a-z]+", name.lower()):
+                if len(w) >= 5 and w not in _SALT and w not in STOP:
+                    out.setdefault(w, set()).add(i)
+    return out
+
+
+def wrong_drug(sentence: str, n: int, chunks: list[Chunk], terms: dict[str, set[int]]) -> bool:
+    """True if the sentence names a drug from another retrieved label that chunk n neither
+    belongs to nor mentions (e.g. a tamsulosin claim attached to a venlafaxine chunk)."""
+    words = set(re.findall(r"[a-z]+", sentence.lower()))
+    text = chunks[n - 1].text.lower()
+    return any(n not in idx and w not in text for w, idx in terms.items() if w in words)
+
+
 def verify(answer: str, chunks: list[Chunk], scorer: Scorer | None = None,
            threshold: float | None = None) -> VerifyResult:
     if scorer is None:
@@ -223,17 +263,27 @@ def verify(answer: str, chunks: list[Chunk], scorer: Scorer | None = None,
         threshold = default_t if threshold is None else threshold
     threshold = 0.6 if threshold is None else threshold
     res = VerifyResult()
+    terms = _drug_terms(chunks)
     for p in parse_answer(answer):
         text = p.text
         if not content_words(text):
             continue   # "[n]", "Sources:" etc. carry no claim; never count them as support
         valid = [n for n in p.cited if 1 <= n <= len(chunks)]
         best_s, best_n = 0.0, None
+        passing = []
         for n in valid:
-            s = scorer(text, chunks[n - 1].text)
+            s = 0.0 if wrong_drug(text, n, chunks, terms) else scorer(text, chunks[n - 1].text)
+            if s >= threshold:
+                passing.append(n)
             if s > best_s:
                 best_s, best_n = s, n
         ok = bool(valid) and best_s >= threshold
+        if ok:
+            valid = passing   # show only the sources that actually support the sentence
         span = best_span(text, chunks[best_n - 1].text) if best_n else None
-        res.sentences.append(SentenceCheck(text, p.raw, valid, ok, round(best_s, 3), best_n, span))
+        raw = p.raw
+        if ok and valid != p.cited:
+            body, end = (text[:-1], text[-1]) if text[-1:] in ".!?" else (text, ".")
+            raw = body + " " + "".join(f"[{n}]" for n in valid) + end
+        res.sentences.append(SentenceCheck(text, raw, valid, ok, round(best_s, 3), best_n, span))
     return res

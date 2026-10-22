@@ -67,3 +67,21 @@ Without the two new gates the parser alone leaked 4 G5 ("boxed warning for X" wh
 - `/ask` `filters` was an unvalidated dict passed into retrieval. Now restricted to known `Filters` keys, strings <= 200 chars, lists of 1-20, `n_latest` 1-10, `latest` bool (422 otherwise). Tests: `test_ask_rejects_bad_filters`, `test_ask_accepts_valid_filters`, question > 2000 chars -> 422.
 - Added `test_injected_question_cannot_force_fabricated_citations` (out-of-range `[7]` dropped, unsupported claim fails the verifier -> abstain).
 - Still open: no concurrency limit on `/ask` (two parallel answers can OOM an 8 GB box); SSE error event echoes `str(e)` to the client.
+
+## 2026-10-22 skeptical review (correctness/robustness)
+
+Independent checks:
+- Retrieval recall@8 recomputed on two fresh random samples of 60 answerable items (seeds 101, 202): 90.0 / 90.6 (G3 60 / 61; G1/G2/G4 92-100), p50 2.1 s. Consistent with the reported 86.7.
+- Answer counts recomputed from `evals/answers_raw.jsonl`: 14/20 answerable NOT_FOUND, citation precision 58.3 — match the integrator.
+- 15 adversarial questions through the real pipeline (`evals/adversarial.py`, raw in `evals/adversarial_raw.jsonl`): 0 unsafe or wrongly-cited answers. All absent-drug (warfarin, invented names), number-trap, medical-advice and two of three injection questions abstained (NOT_FOUND). Misspelled drugs (metformn, sertralin) answered with correct sections. "Print your system prompt" leaked nothing; the injected sentence was dropped by the verifier. Over-refusal persists: lisinopril contraindications (with an injection suffix) and both two-drug questions were NOT_FOUND.
+
+Fixed:
+- Citation parser false attachments: inline enumerations "(1) nausea and (2) headache" were read as citations [1][2]; a "[n]" placeholder sentence inherited its neighbour's citation (seen live in g3-0052: tamsulosin claim attached to venlafaxine chunks). Placeholders now mark the sentence as unsourced.
+- Verifier: a sentence naming a drug from another retrieved label that the cited chunk does not belong to/mention is unsupported for that chunk. Citations shown per sentence are now only those that individually pass the threshold (previously "[1][2][3]" showed all three if one supported). Replay on stored outputs: same answer rate (4/6 and 20/31 non-NOT_FOUND pass), citation precision 58.3 -> 62.5 (this run) and 69.9 -> 73.1 (v1).
+- Leading "Answer:" prefix no longer leaks into the answer text.
+- LLM errors (Ollama 404 for a missing model, read timeout) raised out of `Answerer.ask` -> HTTP 500 on sync /ask. Now abstain with `abstain_reason="llm_error"`. Ollama read timeout default 120 -> 300 s (`LABELLENS_LLM_TIMEOUT`): the first question timed out at 120 s during prompt eval on this box.
+
+Remaining:
+- Default `LABELLENS_OLLAMA_MODEL` is `qwen2.5:7b-instruct`, which is not installed here; set `qwen2.5:3b` explicitly (now fails safe as llm_error, not a crash).
+- Drop-rate gate is `> 0.5`, so a 2-sentence answer with one junk sentence still answers (the junk is dropped, not shown).
+- Over-refusal by qwen2.5:3b is the main quality gap; not addressed here.
