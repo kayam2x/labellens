@@ -7,13 +7,13 @@ Most posts in this space say "we use RAG and we know when not to answer" with no
 
 ## Day 0: ship what exists (Kayam, 40 min)
 - [ ] Run the tests, commit everything, secret-scan the history
-- [ ] Make the repo public (Kayam runs the command)
+- [x] Make the repo public (done 2026-12-08)
 - [ ] Record the 60-second demo (travoprost dose, memantine renal, buspirone contraindications, fake drug refusal)
 - [ ] Post `linkedin-post.txt` with the video (Kayam posts)
 
 ## Day 1: fix the visible weakness
-- [ ] Re-run the cross-drug (G3) questions end to end with fan-out and the gap-sentence fix. Report before/after with n.
-- [ ] If G3 improves, add it to docs/ERROR_ANALYSIS.md. If not, write down why.
+- [x] Re-run the cross-drug (G3) questions end to end with fan-out and the gap-sentence fix. Report before/after with n.
+- [x] If G3 improves, add it to docs/ERROR_ANALYSIS.md. If not, write down why.
 
 ## Day 2: make the numbers harder to doubt
 - [ ] Run the full 300 with the 7B model overnight at background priority
@@ -44,3 +44,4 @@ The Pareto paper (arXiv 2409.15127) frames results as cost vs accuracy. Do that 
 
 ## Log
 - 2026-12-07: roadmap created. Repo still private, changes uncommitted, post not published.
+- 2026-12-08: Day 1 done. G3 re-run (10 questions, 7B): model NOT_FOUND 7/10 -> 2/10; test half answered 0/5 -> 5/5, tune half 3/5 -> 3/5. Not a clean held-out result (see ERROR_ANALYSIS). Data: evals/g3_after_raw.jsonl. Pushed b6fa4fe (scan clean).

@@ -26,3 +26,17 @@ Citation precision is 76.7% over the 31 answered questions, meaning roughly one 
 - G3 comparison answers: retrieve per drug and answer per drug instead of one pooled prompt.
 - Tables: chunking now keeps rows and headers together; effect on G2 not yet re-measured.
 - Lowercase or misspelled invented drug names are not caught by the scope gate.
+
+## G3 re-run after fan-out and the gap-sentence fix (2026-12-08)
+
+Source: `evals/g3_after_raw.jsonl` (made by `evals/g3_rerun.py`) against the G3 rows of `evals/answers_raw.jsonl`. Same 10 questions, same 7B model, same gates (no score floor, support threshold 0.0, drop cap 0.5).
+
+| | Before | After |
+|---|---|---|
+| Model said NOT_FOUND (10 questions) | 7 | 2 |
+| Test half answered (5 questions) | 0 | 5 |
+| Tune half answered (5 questions) | 3 | 3 |
+| Citation precision, test half | none answered | 0.57 (5 answered) |
+| Citation precision, tune half | 0.37 (3 answered) | 0.57 (3 answered) |
+
+Caveats, all real: n is 5 per half. "Answered" means the system did not abstain, not that the answer is right. The "before" rows come from an earlier code version, so the after run is a different system, not just a replay. G3 was picked because it was the known weak spot, and the test half had been looked at before the fix, so this is not a clean held-out result. With default gates only 1 of 5 test questions is answered. Citation precision of 0.57 is still low. Next: re-run the full 100-question sample with the new code before quoting any overall number.
