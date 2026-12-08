@@ -32,4 +32,14 @@ export interface MetricsResponse {
   runtime: { queries: number; abstain_rate: number | null; latency_ms_p50: number | null; latency_ms_p95: number | null };
   evals: { rows?: EvalRow[]; [k: string]: unknown } | null;
   evals_markdown: string | null;
+  answers?: AnswerReport | null;
+}
+export interface AnswerSplit {
+  n: number; balanced_accuracy: number | null; answer_rate_answerable: number | null; refusal_rate_g5: number | null;
+  citation_precision: number | null; n_answered: number; by_cat: Record<string, number>;
+}
+export interface AnswerReport {
+  llm: string; embedder?: string; n: number; n_test: number; n_tune: number;
+  test: AnswerSplit; test_defaults?: AnswerSplit; tune?: AnswerSplit;
+  latency_ms?: { p50: number; p95: number };
 }

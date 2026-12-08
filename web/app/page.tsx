@@ -133,7 +133,7 @@ export default function ChatPage() {
                     <li key={e}><button type="button" onClick={() => submit(e)} className="group flex w-full items-center justify-between gap-4 py-3 text-left text-[15px] hover:text-accent">{e}<ChevronRight className="size-4 shrink-0 text-muted group-hover:text-accent" aria-hidden /></button></li>
                   ))}
                 </ul>
-                {API_MODE === "live" && <p className="mt-4 text-xs text-muted">Answers come from a 3B model running locally on CPU, so expect one to three minutes per question.</p>}
+                {API_MODE === "live" && <p className="mt-4 text-xs text-muted">Answers come from a 7B model running locally on CPU, so expect roughly 10 to 20 seconds per question.</p>}
               </div>
             )}
             <div className="space-y-12">

@@ -20,7 +20,12 @@ TOP_K = 8
 # Cross-encoder cost is linear in pairs; only the RRF top-N are reranked (the rest keep RRF order
 # below them). 20 pairs x 128 tokens (int8): p50 2.4 s / p95 3.0 s on 2 CPU cores (24: p50 2.8 s).
 DRUG_BOOST = os.environ.get("LABELLENS_DRUG_BOOST", "1") != "0"
+FANOUT_MAX_DRUGS = 6  # fan-out handles longer drug lists than the pooled boost
 DRUG_BOOST_MAX = 4  # more named drugs than this = probably a dictionary false positive
+# Cross-drug questions ("Which of A, B and C ...") get one filtered retrieval per named drug.
+FANOUT = os.environ.get("LABELLENS_FANOUT", "1") != "0"
+FANOUT_MIN_PER_DRUG = 2
+FANOUT_SECTION = os.environ.get("LABELLENS_FANOUT_SECTION", "1") != "0"
 RERANK_CANDIDATES = int(os.environ.get("LABELLENS_RERANK_CANDIDATES", "20"))
 
 # Section intent -> LOINC codes. Old-format "Warnings" (34071-1) sits with W&P.
@@ -204,6 +209,12 @@ def retrieve(query: str, filters: Filters | dict | None = None, k: int = TOP_K, 
     else:
         f = Filters.coerce(filters)
     change = info if info and info["change"] else None
+    if (FANOUT and info and not change and 2 <= len(info["drugs"]) <= FANOUT_MAX_DRUGS
+            and mode in ("bm25", "dense", "hybrid", "hybrid_rerank") and _cross_drug(query)):
+        fan = _fanout(query, info["drugs"], info["sections"], k, mode=mode, index=index,
+                      candidates=candidates, rerank_candidates=rerank_candidates)
+        if fan:
+            return fan
     mask = build_mask(index, f)
     sparse = index.bm25_search(query, mask, candidates) if mode != "dense" else []
     dense = index.dense_search(query, mask, candidates) if mode != "bm25" else []
@@ -242,6 +253,35 @@ def retrieve(query: str, filters: Filters | dict | None = None, k: int = TOP_K, 
     if change is not None and out:
         out = _pair_versions(out, index, mask, f, mode, sp, dn, k)
     return out[:k]
+
+
+def _cross_drug(query: str) -> bool:
+    from .query import CROSS_DRUG_CUE
+    return bool(CROSS_DRUG_CUE.search(query))
+
+
+def _fanout(query: str, drugs: list[str], sections: list[str], k: int, **kw) -> list[Chunk]:
+    """One filtered retrieval per named drug, merged round-robin in the order the drugs were found.
+
+    k per drug = max(FANOUT_MIN_PER_DRUG, ceil(k / ndrugs)). A drug with no chunks is skipped;
+    returns [] (caller falls back to the pooled search) when no drug yields anything. Each chunk
+    carries scores["fanout_drug"] = the drug whose filtered search returned it.
+    """
+    per = max(FANOUT_MIN_PER_DRUG, -(-k // len(drugs)))
+    groups: dict[str, list[Chunk]] = {}
+    for d in drugs:
+        res = []
+        if sections and FANOUT_SECTION:  # the named section(s) first, then the drug's best other chunks
+            res = retrieve(query, Filters(drug=d, section=sections), per, auto_route=False, **kw)
+        if len(res) < per:
+            have = {c.chunk_id for c in res}
+            more = retrieve(query, Filters(drug=d), per + len(res), auto_route=False, **kw)
+            res += [c for c in more if c.chunk_id not in have][: per - len(res)]
+        for c in res:
+            c.scores = {**c.scores, "fanout_drug": d}
+        if res:
+            groups[d] = res
+    return merge_compare(groups)[:max(k, len(groups))] if groups else []
 
 
 def _result(index: Index, i: int, s: float, mode: str, sp: dict, dn: dict) -> Chunk:

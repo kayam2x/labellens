@@ -37,7 +37,8 @@ export default function MetricsPage() {
   const { rows, best } = buildRetrievalRows(m?.evals ?? null);
   const ev = (m?.evals ?? {}) as Record<string, any>;
   const md = m?.evals_markdown ? mdSections(m.evals_markdown) : [];
-  const e2e = md.filter((s) => /end-to-end/i.test(s.title) && !/retrieval/i.test(s.title));
+  const a = m?.answers ?? null;
+  const e2e = a ? [] : md.filter((s) => /end-to-end/i.test(s.title) && !/retrieval/i.test(s.title));
   const notes = md.filter((s) => /note/i.test(s.title));
 
   return (
@@ -88,6 +89,30 @@ export default function MetricsPage() {
                 </div>
               ) : <p className="mt-3 text-sm text-muted">No structured results yet. Run <code className="font-mono">make eval</code> to write evals/results.json.</p>}
             </section>
+
+            {a && (
+              <section className="mt-12">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="font-serif text-xl font-semibold">End-to-end answers</h2>
+                  <p className="text-xs text-muted">Generator <span className="font-mono">{a.llm}</span> · held-out test split, {a.test.n} questions</p>
+                </div>
+                <dl className="mt-4 grid grid-cols-2 border-y border-border sm:grid-cols-4">
+                  {[["Balanced accuracy", a.test.balanced_accuracy], ["Answer rate", a.test.answer_rate_answerable],
+                    ["Unanswerable refused", a.test.refusal_rate_g5], ["Citation precision", a.test.citation_precision]].map(([k, v]) => (
+                    <div key={String(k)} className="py-3 pr-4">
+                      <dt className="text-xs text-muted">{k}</dt>
+                      <dd className="tabular mt-1 font-mono text-lg">{typeof v === "number" ? fmtPct(v, 1) : "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted">
+                  Thresholds were tuned on {a.n_tune} questions and scored on the other {a.n_test}, so the test numbers are not tuned on.
+                  {a.test_defaults && <> With untuned defaults the same split scored {fmtPct(a.test_defaults.balanced_accuracy ?? 0, 1)} balanced accuracy.</>}
+                  {" "}The test split holds only {a.test.n_answered} answered questions, so per-category figures are indicative, not precise.
+                  {a.latency_ms && <> Latency p50 {fmtMs(a.latency_ms.p50)}, p95 {fmtMs(a.latency_ms.p95)} on a laptop CPU.</>}
+                </p>
+              </section>
+            )}
 
             {e2e.map((s) => (
               <section key={s.title} className="mt-12">

@@ -1,5 +1,6 @@
 """Prompt that forces [n] citations after every factual sentence."""
 from __future__ import annotations
+import re
 from .chunks import Chunk
 
 SYSTEM = (
@@ -30,17 +31,65 @@ REPAIR = (
 )
 
 
-def format_sources(chunks: list[Chunk]) -> str:
+# Cross-drug comparison ("Which of A, B and C ..."): the sources of each drug are labelled and the
+# model answers drug by drug. Source numbering and [n] citations are unchanged. A per-drug miss is
+# worded without the literal NOT_FOUND, because the pipeline treats that token anywhere in the
+# answer as a refusal of the whole question.
+MULTI_DRUG = (
+    "\n\nThis question compares several drugs. Each source header names its drug (drug=...).\n"
+    "- Answer drug by drug, in the order the drugs appear in the question: one sentence per drug, "
+    "starting with the drug name, ending with citations [n] to that drug's own sources.\n"
+    "- Judge each drug only from its own sources. If a drug's sources do not mention the topic, "
+    "write for that drug: \"<drug name>: not mentioned in the sources.\" Do not let one drug's "
+    "missing information cause you to skip the other drugs.\n"
+    "- Reply exactly NOT_FOUND only if none of the drugs has an answer in the sources.\n"
+    "- The six-sentence limit applies per drug."
+)
+_COMPARE_CUE = re.compile(r"\b(which|compare|comparison|versus|vs\.?|each|both)\b", re.I)
+
+
+def question_drugs(question: str, chunks: list[Chunk]) -> list[str]:
+    """Drugs named in the question, in question order, taken from the retrieved chunks' own
+    drug_names (full name or first word of 4+ letters appearing as whole words). No vocabulary
+    of its own."""
+    ql = question.lower()
+    found: dict[str, int] = {}
+    for c in chunks:
+        for n in c.drug_names:
+            for form in (n.lower(), n.split()[0].lower() if len(n.split()[0]) >= 4 else ""):
+                m = form and re.search(r"\b" + re.escape(form) + r"\b", ql)
+                if m:
+                    found.setdefault(n, m.start())
+                    break
+    return sorted(found, key=found.get)
+
+
+def _drug_of(c: Chunk, drugs: list[str]) -> str | None:
+    return next((d for d in drugs if d in c.drug_names), None)
+
+
+def is_multi_drug(question: str, chunks: list[Chunk]) -> bool:
+    if not _COMPARE_CUE.search(question):
+        return False
+    drugs = question_drugs(question, chunks)
+    return len({_drug_of(c, drugs) for c in chunks} - {None}) >= 2
+
+
+def format_sources(chunks: list[Chunk], question: str | None = None) -> str:
+    drugs = question_drugs(question, chunks) if question and is_multi_drug(question, chunks) else []
     out = []
     for i, c in enumerate(chunks, 1):
-        head = f"[{i}] set_id={c.set_id} version={c.version} section={c.section}"
+        d = _drug_of(c, drugs) if drugs else None
+        head = f"[{i}] " + (f"drug={d} " if d else "") + f"set_id={c.set_id} version={c.version} section={c.section}"
         out.append(f"{head}\n{c.text.strip()}")
     return "\n\n".join(out)
 
 
 def build_messages(question: str, chunks: list[Chunk]) -> list[dict]:
-    user = f"Sources:\n\n{format_sources(chunks)}\n\nQuestion: {question}\nAnswer (with [n] citations):"
-    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
+    multi = is_multi_drug(question, chunks)
+    user = (f"Sources:\n\n{format_sources(chunks, question if multi else None)}\n\n"
+            f"Question: {question}\nAnswer (with [n] citations):")
+    return [{"role": "system", "content": SYSTEM + (MULTI_DRUG if multi else "")}, {"role": "user", "content": user}]
 
 
 def build_repair_messages(messages: list[dict], previous: str) -> list[dict]:

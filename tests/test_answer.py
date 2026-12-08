@@ -244,3 +244,30 @@ def test_llm_failure_abstains_instead_of_raising():
 
 def test_answer_prefix_is_stripped():
     assert _cites("Answer: Monitor INR closely [1].") == [("Monitor INR closely.", [1])]
+
+
+class SeqByChunks:
+    """First call cites chunk [1] (a non-boxed section); second call sees only the gated subset."""
+    name = "seq"
+    def __init__(self): self.n = 0
+    def stream(self, messages, chunks):
+        self.n += 1
+        yield "Fluconazole may increase warfarin exposure [1]."
+
+
+def test_section_gate_regenerates_from_retrieved_section():
+    # Retrieved: a Warnings chunk first, a Contraindications chunk second. The model cites the wrong
+    # one; we retry from the contraindications chunk only instead of falsely refusing.
+    other = dict(CHUNKS[0], section="34071-1")
+    ci = dict(CHUNKS[0], section="34070-3", chunk_id="ci")
+    llm = SeqByChunks()
+    r = Answerer(llm=llm, retrieve_fn=lambda q, **k: [other, ci]).ask("What are the contraindications for warfarin?")
+    assert not r["abstained"] and llm.n == 2
+    assert [c["section"] for c in r["citations"]] == ["34070-3"]
+
+
+def test_section_gate_still_refuses_when_section_not_retrieved():
+    other = dict(CHUNKS[0], section="34071-1")
+    llm = SeqByChunks()
+    r = Answerer(llm=llm, retrieve_fn=lambda q, **k: [other]).ask("What are the contraindications for warfarin?")
+    assert r["abstained"] and r["abstain_reason"] == "section_mismatch" and llm.n == 1

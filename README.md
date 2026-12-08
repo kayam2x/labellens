@@ -52,8 +52,8 @@ make install                      # Python + web deps
 make ingest                       # 500 Rx labels from openFDA
 make history                      # older label versions from DailyMed (for "what changed")
 make index                        # BM25 + dense indexes
-ollama pull qwen2.5:3b
-LABELLENS_MODELS=real LABELLENS_LLM=ollama:qwen2.5:3b make demo   # API :8000, UI :3000
+ollama pull qwen2.5:7b-instruct
+LABELLENS_MODELS=real LABELLENS_LLM=ollama:qwen2.5:7b-instruct make demo   # API :8000, UI :3000
 ```
 
 Evals and tests:
@@ -74,14 +74,14 @@ Fully offline mode (no model downloads): `LABELLENS_MODELS=fake LABELLENS_LLM=st
 
 | Mode | Recall@8 | MRR | G1 | G2 | G3 | G4 | p50 ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|
-| dense | 82.6 | 76.4 | 88.3 | 96.7 | 45.6 | 100.0 | 271.2 | 359.2 |
-| bm25 | 78.3 | 70.4 | 95.0 | 78.3 | 40.0 | 100.0 | 112.5 | 178.0 |
-| hybrid | 81.5 | 74.9 | 90.0 | 90.0 | 46.1 | 100.0 | 274.7 | 370.1 |
-| hybrid_rerank | 86.7 | 81.7 | 93.3 | 96.7 | 56.7 | 100.0 | 2105.0 | 2438.4 |
+| dense | 82.5 | 76.7 | 88.3 | 96.7 | 45.0 | 100.0 | 153.0 | 205.0 |
+| bm25 | 78.8 | 70.6 | 95.0 | 80.0 | 40.0 | 100.0 | 107.0 | 139.6 |
+| hybrid | 81.2 | 74.8 | 90.0 | 88.3 | 46.7 | 100.0 | 161.6 | 357.4 |
+| hybrid_rerank | 86.2 | 80.7 | 95.0 | 95.0 | 55.0 | 100.0 | 3121.4 | 5066.6 |
 
-Since the previous run: reranked recall@8 69.3 -> 86.7, version-change questions (G4) 15 -> 100, reranked p50 latency 15 s -> 2.1 s.
+Cross-encoder reranking lifts recall@8 from 81.2 (hybrid) to 86.2, and version-change questions (G4) are at 100 thanks to version-aware routing. Latency is measured on a laptop CPU.
 
-Answer level (held-out test half, shipped gates; partial re-collection, see results.md): G5 refusal 100% (13/13), answer rate on answerable 20% (4/20), citation precision 58.3%, p50 141 s (`evals/tune_results.json`). The small model now says NOT_FOUND on 70% of answerable questions even with the gold section in context; that, not citation parsing, is the current bottleneck.
+Answer level with `qwen2.5:7b-instruct` (100-question sample, refusal thresholds tuned on one half, scored on the other 50; latest run, `evals/report_7b_v2.txt`): balanced accuracy 82.5% (70.0% with untuned defaults), answer rate on answerable 65% (13/20, 40% with defaults), refusal of unanswerable questions 100% (30/30), citation precision 87.2%, p50 7.7 s / p95 16.5 s on a laptop. The 20 answerable test questions make this noisy: one question moves the answer rate by 5 points. Cross-drug comparison (G3) scored 0/5 on the test half; a per-drug retrieval fan-out for that case is built but only measured on retrieval (about 71% recall@8, tuned on the same questions), not yet end to end.
 
 <!-- end results -->
 
@@ -100,7 +100,7 @@ G1 warnings and interactions, G2 dosing and tables, G3 cross-drug comparison, G4
 
 - **The golden set is template-generated and auto-validated, not hand-reviewed.** Template questions are more lexical than real ones, so G1/G2 recall near 100% overstates real-world performance.
 - **Small, partial sample for answer metrics.** The plan is 100 questions (50 tune, 50 test); the latest run collected only 39 (the test half's 20 answerable + 19 G5), so thresholds were not re-tuned. One question moves the answer rate by 5 points.
-- **The 3B model abstains a lot.** It is safe (no G5 question was answered) but it answers only a minority of answerable questions. A 7B+ model is the obvious next step.
+- **The model refuses some answerable questions.** The 7B model answered 65% of answerable test questions; 30% of the time it said NOT_FOUND on questions the labels do answer. It never answered an unanswerable one in the latest run (30/30 refused), but an earlier run let 2 of 30 through, so treat refusal as roughly 93-100%. The tuned gates are lenient (`max_drop_rate` 0.5, support threshold 0), so the verifier does less than it appears; tightening them is open work.
 - **Slow on CPU.** Reranked retrieval is ~2.1 s p50 (20 candidates, int8), but a full answer from the 3B model takes about 2 minutes on 2 cores. A GPU fixes most of this.
 - **G4 = 100% depends on template wording.** Change questions that name both versions and the section are routed straight to those versions, so every mode scores 100% on them. Free-form change questions fall back to the two newest versions and are not measured. Cross-drug questions (G3, 57%) are now the weakest category.
 - **Scope.** 500 labels, Rx only, English, no images. Not a drug-interaction checker and not clinical decision support.

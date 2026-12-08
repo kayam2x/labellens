@@ -62,7 +62,8 @@ def collect(a):
     scorer, _ = get_scorer()
     ans = Answerer(llm=llm, retrieve_fn=lambda q, **kw: retrieve(q, k=kw.get("k", 8), filters=kw.get("filters"),
                                                                  mode="hybrid_rerank", index=index),
-                   min_score=None, max_drop_rate=1.0, scorer=scorer, threshold=0.0)
+                   min_score=None, max_drop_rate=1.0, scorer=scorer, threshold=0.0,
+                   scope=None)   # collect the model's raw behaviour; the scope gate is replayed in report
     done = set()
     if RAW.exists():
         done = {json.loads(l)["id"] for l in RAW.read_text().splitlines() if l.strip()}
@@ -115,8 +116,25 @@ def section_gate_ok(question, sections):
     return True
 
 
+_SCOPE = {}
+
+
+def scope_gate():
+    """The deployed ScopeGate, built from the corpus DB (None if the DB is absent). It sees no chunk
+    text here, so the replay is slightly stricter than the live gate (which spares words found in
+    the retrieved text); the live gate can only refuse less often."""
+    if "g" not in _SCOPE:
+        from labellens.answer.scope import ScopeGate
+        import os
+        _SCOPE["g"] = ScopeGate.from_db(os.getenv("LABELLENS_DB", str(ROOT.parent / "data" / "labellens.db")))
+    return _SCOPE["g"] if not _SCOPE.get("off") else None
+
+
 def replay(r, min_score, t, mdr):
     """Same gates, same order as Answerer.stream. Returns (abstained, citations)."""
+    g = scope_gate()
+    if g is not None and g.check(r.get("question", ""), []):
+        return True, []
     if not r["retrieved"] or (min_score is not None and r["top_score"] < min_score):
         return True, []
     if r["not_found"] or not r["raw_answer"] or "NOT_FOUND" in r["raw_answer"]:

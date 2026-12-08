@@ -8,6 +8,7 @@ from typing import Any, Callable, Iterator
 from .chunks import Chunk, to_chunk
 from .llm import LLMClient, get_llm
 from .prompt import build_messages, build_repair_messages
+from .scope import ScopeGate
 from .verify import has_citations, verify
 
 # A question that names one of these sections must be answered from that section: small
@@ -25,6 +26,15 @@ def section_ok(question: str, cited_chunks: list[Chunk]) -> bool:
     return True
 
 
+def gated_subset(question: str, chunks: list[Chunk]) -> list[Chunk]:
+    """Retrieved chunks that belong to the section(s) the question names (empty if none)."""
+    keep = chunks
+    for pat, ok in SECTION_GATES:
+        if pat.search(question):
+            keep = [c for c in keep if (c.section or "").strip().lower() in ok]
+    return [] if keep is chunks else keep
+
+
 ABSTAIN_TEXT = "Not found in the FDA labels I searched. I can't answer this reliably."
 DISCLAIMER = "Not medical advice. Research and education only."
 
@@ -39,7 +49,7 @@ class Answerer:
                  retrieve_fn: Callable[..., list[Any]] | None = None,
                  top_k: int = 8, min_score: float | None = None,
                  max_drop_rate: float = 0.5, scorer=None, threshold: float | None = None,
-                 repair: bool = True):
+                 repair: bool = True, scope: ScopeGate | None = None):
         self.llm = llm or get_llm()
         self.retrieve_fn = retrieve_fn or _default_retrieve
         self.top_k = top_k
@@ -47,6 +57,7 @@ class Answerer:
         self.min_score = min_score if min_score is not None else (float(env) if env else None)
         self.max_drop_rate = max_drop_rate
         self.scorer, self.threshold = scorer, threshold
+        self.scope = scope
         self.repair = repair and os.getenv("LABELLENS_REPAIR", "1") != "0"
 
     def get_chunks(self, question: str, filters: dict | None = None) -> list[Chunk]:
@@ -72,6 +83,11 @@ class Answerer:
         if not self.retrieval_ok(chunks):
             yield "final", self._response(None, chunks, t0, "low_retrieval_score")
             return
+        if self.scope is not None:
+            sr = self.scope.check(question, [c.text for c in chunks])
+            if sr is not None:   # decided before the model runs: no tokens spent, nothing to hallucinate
+                yield "final", self._response(None, chunks, t0, sr.reason, message=sr.message)
+                return
         msgs = build_messages(question, chunks)
         parts = []
         try:
@@ -103,6 +119,21 @@ class Answerer:
             yield "final", self._response(vr, chunks, t0, "unsupported_citations", raw=raw)
             return
         if not section_ok(question, [chunks[n - 1] for s in vr.kept for n in s.cited]):
+            # The right section was retrieved but the model cited something else: regenerate
+            # once from that section alone. If it was not retrieved, refusing is correct.
+            subset = gated_subset(question, chunks)
+            if subset:
+                try:
+                    raw2 = "".join(self.llm.stream(build_messages(question, subset), subset)).strip()
+                except Exception:  # noqa: BLE001
+                    raw2 = ""
+                if raw2 and "NOT_FOUND" not in raw2:
+                    vr2 = verify(raw2, subset, self.scorer, self.threshold)
+                    if vr2.kept and vr2.drop_rate <= self.max_drop_rate and \
+                            section_ok(question, [subset[n - 1] for s in vr2.kept for n in s.cited]):
+                        self._repaired = True
+                        yield "final", self._response(vr2, subset, t0, None, raw=raw2)
+                        return
             yield "final", self._response(vr, chunks, t0, "section_mismatch", raw=raw)
             return
         yield "final", self._response(vr, chunks, t0, None, raw=raw)
@@ -114,9 +145,9 @@ class Answerer:
                 final = val
         return final
 
-    def _response(self, vr, chunks, t0, reason, raw: str = "") -> dict:
+    def _response(self, vr, chunks, t0, reason, raw: str = "", message: str | None = None) -> dict:
         usage = getattr(self, "_usage", None) or getattr(self.llm, "last_usage", {}) or {}
-        citations, answer = [], ABSTAIN_TEXT
+        citations, answer = [], (message or ABSTAIN_TEXT)
         abstained = reason is not None
         if not abstained:
             answer = " ".join(s.raw for s in vr.kept)

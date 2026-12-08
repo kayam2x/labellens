@@ -1,0 +1,103 @@
+{
+  "llm": "ollama:qwen2.5:7b-instruct",
+  "embedder": "BAAI/bge-small-en-v1.5",
+  "n": 100,
+  "n_planned": 100,
+  "n_tune": 50,
+  "n_test": 50,
+  "collected": {
+    "tune": {
+      "G1": 5,
+      "G2": 5,
+      "G3": 5,
+      "G4": 5,
+      "G5": 30
+    },
+    "test": {
+      "G1": 5,
+      "G2": 5,
+      "G3": 5,
+      "G4": 5,
+      "G5": 30
+    }
+  },
+  "tuned": true,
+  "chosen": {
+    "LABELLENS_MIN_SCORE": null,
+    "LABELLENS_SUPPORT_THRESHOLD": 0.0,
+    "max_drop_rate": 0.5
+  },
+  "tune": {
+    "n": 50,
+    "abstention_accuracy": 0.92,
+    "balanced_accuracy": 0.9,
+    "answer_rate_answerable": 0.8,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": 0.8083333333333333,
+    "n_answered": 16,
+    "by_cat": {
+      "G1": 1.0,
+      "G2": 0.8,
+      "G3": 0.6,
+      "G4": 0.8,
+      "G5": 1.0
+    }
+  },
+  "test": {
+    "n": 50,
+    "abstention_accuracy": 0.86,
+    "balanced_accuracy": 0.825,
+    "answer_rate_answerable": 0.65,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": 0.8717948717948718,
+    "n_answered": 13,
+    "by_cat": {
+      "G1": 0.8,
+      "G2": 1.0,
+      "G3": 0.0,
+      "G4": 0.8,
+      "G5": 1.0
+    }
+  },
+  "test_defaults": {
+    "n": 50,
+    "abstention_accuracy": 0.76,
+    "balanced_accuracy": 0.7,
+    "answer_rate_answerable": 0.4,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": 0.8541666666666666,
+    "n_answered": 8,
+    "by_cat": {
+      "G1": 0.4,
+      "G2": 1.0,
+      "G3": 0.0,
+      "G4": 0.2,
+      "G5": 1.0
+    }
+  },
+  "all_g5_defaults": {
+    "n": 60,
+    "abstention_accuracy": 1.0,
+    "balanced_accuracy": null,
+    "answer_rate_answerable": null,
+    "refusal_rate_g5": 1.0,
+    "citation_precision": null,
+    "n_answered": 0,
+    "by_cat": {
+      "G5": 1.0
+    }
+  },
+  "latency_ms": {
+    "p50": 7679.0,
+    "p95": 16547.999999999996
+  },
+  "tokens_per_query": 2726.29,
+  "verifier_support_raw": 0.9454365079365079,
+  "not_found_rate": {
+    "answerable": 0.25,
+    "test_answerable": 0.3,
+    "G5": 0.9
+  },
+  "repaired": 11,
+  "errors": 0
+}

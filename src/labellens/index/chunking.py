@@ -98,6 +98,29 @@ def rows_to_markdown(rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
+def table_windows(rows: list[list[str]], max_tokens: int = MAX_TOKENS) -> list[str]:
+    """Split a table between rows, never inside one, and repeat the header row (and separator)
+    in every piece so each chunk is a readable table (dose, population and unit stay together)."""
+    if not rows:
+        return []
+    budget = max(16, int(max_tokens * 0.75))
+    width = max(len(r) for r in rows)
+    norm = [[(c or "").replace("|", "/").replace("\n", " ").strip() for c in r] + [""] * (width - len(r)) for r in rows]
+    header = "| " + " | ".join(norm[0]) + " |\n|" + "---|" * width
+    fmt = lambda r: "| " + " | ".join(r) + " |"
+    used = count_tokens(header)
+    pieces: list[list[str]] = [[]]
+    for r in norm[1:]:
+        line = fmt(r)
+        cost = count_tokens(line)
+        if pieces[-1] and used + cost > budget:
+            pieces.append([])
+            used = count_tokens(header)
+        pieces[-1].append(line)
+        used += cost
+    return [header + ("\n" + "\n".join(p) if p else "") for p in pieces]
+
+
 def _drug_names(brand: str | None, generic: str | None) -> list[str]:
     names = []
     for v in (brand, generic):
@@ -134,16 +157,23 @@ def chunks_from_db(db_path: str, max_tokens: int = MAX_TOKENS, overlap: int = OV
         prefix = f"{'/'.join(names)} - {s['title'] or s['loinc_code']}: "
         n = 0
         for sub, sub_text in split_subsections(s["text"]):
-            for w in window(sub_text, max_tokens, overlap):
-                out.append(Chunk(chunk_id=f"{s['id']}:c{n}", subsection=sub, text=prefix + w, **base))
+            ws = window(sub_text, max_tokens, overlap)
+            head = " ".join(_TOKEN_RE.findall(sub_text)[:8]) if sub else ""   # "2.2 Renal Impairment ..."
+            for k, w in enumerate(ws):
+                # continuation windows lose the subsection heading; restate it so they stay attributable
+                ctx = f"[{head} ...] " if k and head else ""
+                out.append(Chunk(chunk_id=f"{s['id']}:c{n}", subsection=sub, text=prefix + ctx + w, **base))
                 n += 1
         for i, t in enumerate(tables.get(s["id"], [])):
             try:
                 rows = json.loads(t["rows_json"] or "[]")
             except json.JSONDecodeError:
                 rows = []
-            md = rows_to_markdown(rows) or re.sub(r"<[^>]+>", " ", t["html"] or "")
-            for j, w in enumerate(window(md, max_tokens, overlap) or [md]):
+            pieces = table_windows(rows, max_tokens)
+            if not pieces:   # no parsed rows: fall back to the flattened html text
+                md = re.sub(r"<[^>]+>", " ", t["html"] or "")
+                pieces = window(md, max_tokens, overlap) or ([md] if md.strip() else [])
+            for j, w in enumerate(pieces):
                 out.append(Chunk(chunk_id=f"{t['id']}:c{j}", subsection=None, text=prefix + "\n" + w,
                                  kind="table", rows=rows, table_id=t["id"], **base))
     con.close()

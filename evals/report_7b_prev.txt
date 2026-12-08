@@ -1,0 +1,103 @@
+{
+  "llm": "ollama:qwen2.5:7b-instruct",
+  "embedder": "BAAI/bge-small-en-v1.5",
+  "n": 100,
+  "n_planned": 100,
+  "n_tune": 50,
+  "n_test": 50,
+  "collected": {
+    "tune": {
+      "G1": 5,
+      "G2": 5,
+      "G3": 5,
+      "G4": 5,
+      "G5": 30
+    },
+    "test": {
+      "G1": 5,
+      "G2": 5,
+      "G3": 5,
+      "G4": 5,
+      "G5": 30
+    }
+  },
+  "tuned": true,
+  "chosen": {
+    "LABELLENS_MIN_SCORE": null,
+    "LABELLENS_SUPPORT_THRESHOLD": 0.0,
+    "max_drop_rate": 1.0
+  },
+  "tune": {
+    "n": 50,
+    "abstention_accuracy": 0.88,
+    "balanced_accuracy": 0.8583333333333334,
+    "answer_rate_answerable": 0.75,
+    "refusal_rate_g5": 0.9666666666666667,
+    "citation_precision": 0.7622222222222222,
+    "n_answered": 15,
+    "by_cat": {
+      "G1": 0.6,
+      "G2": 0.8,
+      "G3": 0.6,
+      "G4": 1.0,
+      "G5": 0.9666666666666667
+    }
+  },
+  "test": {
+    "n": 50,
+    "abstention_accuracy": 0.88,
+    "balanced_accuracy": 0.8666666666666667,
+    "answer_rate_answerable": 0.8,
+    "refusal_rate_g5": 0.9333333333333333,
+    "citation_precision": 0.7708333333333334,
+    "n_answered": 16,
+    "by_cat": {
+      "G1": 0.8,
+      "G2": 1.0,
+      "G3": 0.4,
+      "G4": 1.0,
+      "G5": 0.9333333333333333
+    }
+  },
+  "test_defaults": {
+    "n": 50,
+    "abstention_accuracy": 0.72,
+    "balanced_accuracy": 0.6583333333333333,
+    "answer_rate_answerable": 0.35,
+    "refusal_rate_g5": 0.9666666666666667,
+    "citation_precision": 0.8333333333333333,
+    "n_answered": 7,
+    "by_cat": {
+      "G1": 0.2,
+      "G2": 1.0,
+      "G3": 0.0,
+      "G4": 0.2,
+      "G5": 0.9666666666666667
+    }
+  },
+  "all_g5_defaults": {
+    "n": 60,
+    "abstention_accuracy": 0.9833333333333333,
+    "balanced_accuracy": null,
+    "answer_rate_answerable": null,
+    "refusal_rate_g5": 0.9833333333333333,
+    "citation_precision": null,
+    "n_answered": 0,
+    "by_cat": {
+      "G5": 0.9833333333333333
+    }
+  },
+  "latency_ms": {
+    "p50": 9138.0,
+    "p95": 17966.399999999998
+  },
+  "tokens_per_query": 2664.61,
+  "verifier_support_raw": 0.8951500127129417,
+  "not_found_rate": {
+    "answerable": 0.175,
+    "test_answerable": 0.2,
+    "G5": 0.9166666666666666
+  },
+  "repaired": 10,
+  "errors": 0
+}

@@ -1,6 +1,7 @@
 """FastAPI: POST /ask (SSE), GET /label/{set_id}, GET /diff/{set_id}, GET /metrics."""
 from __future__ import annotations
 import json
+import logging
 import os
 import statistics
 import threading
@@ -15,6 +16,7 @@ from sse_starlette.sse import EventSourceResponse
 from labellens.answer import Answerer
 from . import store
 
+from labellens.answer.scope import ScopeGate
 REPO = Path(__file__).resolve().parents[3]
 
 
@@ -75,10 +77,13 @@ def create_app(answerer: Answerer | None = None) -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=os.getenv("LABELLENS_CORS", "http://localhost:3000").split(","),
                        allow_methods=["*"], allow_headers=["*"])
     state = {"answerer": answerer, "stats": _Stats()}
+    # One local model on a laptop CPU: queue nobody, tell extra callers to retry instead of piling up.
+    slots = threading.BoundedSemaphore(max(1, int(os.getenv("LABELLENS_MAX_CONCURRENT", "1"))))
+    log = logging.getLogger("labellens.api")
 
     def get_answerer() -> Answerer:
         if state["answerer"] is None:
-            state["answerer"] = Answerer()
+            state["answerer"] = Answerer(scope=ScopeGate.from_env())
         return state["answerer"]
 
     @app.get("/health")
@@ -89,8 +94,14 @@ def create_app(answerer: Answerer | None = None) -> FastAPI:
     def ask(req: AskRequest, request: Request):
         ans = get_answerer()
         wants_sse = req.stream and "application/json" not in request.headers.get("accept", "")
+        if not slots.acquire(blocking=False):
+            raise HTTPException(429, "busy: another question is being answered; retry in a few seconds",
+                                headers={"Retry-After": "10"})
         if not wants_sse:
-            resp = ans.ask(req.question, req.filters)
+            try:
+                resp = ans.ask(req.question, req.filters)
+            finally:
+                slots.release()
             state["stats"].add(resp)
             return JSONResponse(resp)
 
@@ -105,8 +116,12 @@ def create_app(answerer: Answerer | None = None) -> FastAPI:
                                                                        "abstained": val["abstained"]})}
                         yield {"event": "citations", "data": json.dumps(val["citations"])}
                         yield {"event": "done", "data": json.dumps(val)}
-            except Exception as e:  # surface errors to the client instead of a dead stream
-                yield {"event": "error", "data": json.dumps({"error": type(e).__name__, "detail": str(e)})}
+            except Exception:  # tell the client something failed, without leaking internals
+                log.exception("ask stream failed")
+                yield {"event": "error", "data": json.dumps({"error": "internal_error",
+                                                              "detail": "Something went wrong while answering. Please try again."})}
+            finally:
+                slots.release()
 
         return EventSourceResponse(events())
 
@@ -140,7 +155,14 @@ def create_app(answerer: Answerer | None = None) -> FastAPI:
                 evals = json.loads(jp.read_text())
             except json.JSONDecodeError:
                 evals = None
-        return {"runtime": state["stats"].snapshot(), "evals": evals,
+        answers = None   # end-to-end answer run written by `evals/tune.py report` (current LLM)
+        ap = REPO / "evals" / "report_7b.txt"
+        if ap.exists():
+            try:
+                answers = json.loads(ap.read_text())
+            except json.JSONDecodeError:
+                answers = None
+        return {"runtime": state["stats"].snapshot(), "evals": evals, "answers": answers,
                 "evals_markdown": mp.read_text() if mp.exists() else None}
 
     return app

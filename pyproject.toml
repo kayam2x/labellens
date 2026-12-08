@@ -30,6 +30,7 @@ evals = ["ragas>=0.2"]
 
 [project.scripts]
 labellens-ingest = "labellens.ingest.__main__:main"
+labellens-mcp = "labellens.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

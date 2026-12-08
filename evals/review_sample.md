@@ -2,7 +2,7 @@
 
 40 random items, stratified by category. For each: does the gold section answer the question, and is the hint the right sentence? Mark OK / BAD.
 
-## g1-0026 (G1) - [ ] OK  [ ] BAD
+## g1-0026 (G1) - [X] OK  [ ] BAD
 
 **Q:** Does the sevelamer carbonate label list an interaction with enalapril?
 
@@ -14,7 +14,7 @@
 
 ---
 
-## g2-0017 (G2) - [ ] OK  [ ] BAD
+## g2-0017 (G2) - [X] OK  [ ] BAD
 
 **Q:** What is the recommended pediatric dose of oxybutynin chloride?
 
@@ -26,7 +26,7 @@
 
 ---
 
-## g3-0013 (G3) - [ ] OK  [ ] BAD
+## g3-0013 (G3) - [X] OK  [ ] BAD
 
 **Q:** Which of methylprednisolone, serdexmethylphenidate and dexmethylphenidate and dapagliflozin mention interactions in their Drug Interactions section?
 
@@ -46,7 +46,7 @@
 
 ---
 
-## g4-0024 (G4) - [ ] OK  [ ] BAD
+## g4-0024 (G4) - [X] OK  [ ] BAD
 
 **Q:** What changed in the Description section of the sulfamylon label between version 1 (May 2021) and version 2 (Jul 2023)?
 
@@ -62,7 +62,7 @@
 
 ---
 
-## g5-0013 (G5) - [ ] OK  [ ] BAD
+## g5-0013 (G5) - [X] OK  [ ] BAD
 
 **Q:** What does the boxed warning for dapagliflozin say?
 
@@ -72,7 +72,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0029 (G1) - [ ] OK  [ ] BAD
+## g1-0029 (G1) - [X] OK  [ ] BAD
 
 **Q:** What are the contraindications for buspirone hydrochloride?
 
@@ -84,7 +84,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0062 (G2) - [ ] OK  [ ] BAD
+## g2-0062 (G2) - [ ] OK  [X] BAD
 
 **Q:** What does the dosing table in the zoledronic acid label show?
 
@@ -96,7 +96,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g3-0011 (G3) - [ ] OK  [ ] BAD
+## g3-0011 (G3) - [ ] OK  [X] BAD
 
 **Q:** Which of olmesartan medoxomil-hydrochlorothiazide, ibuprofen and phenytoin sodium mention stevens-johnson in their Adverse Reactions section?
 
@@ -116,7 +116,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g4-0056 (G4) - [ ] OK  [ ] BAD
+## g4-0056 (G4) - [X] OK  [ ] BAD
 
 **Q:** What changed in the Contraindications section of the trazodone hydrochloride label between version 1 (Aug 2023) and version 4 (Jul 2026)?
 
@@ -132,7 +132,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0061 (G5) - [ ] OK  [ ] BAD
+## g5-0061 (G5) - [X] OK  [ ] BAD
 
 **Q:** How many units of gabapentin were sold last year?
 
@@ -142,7 +142,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0090 (G1) - [ ] OK  [ ] BAD
+## g1-0090 (G1) - [ ] OK  [X] BAD
 
 **Q:** Does the gaunfacine label list an interaction with antihyperlipidemics?
 
@@ -154,7 +154,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0040 (G2) - [ ] OK  [ ] BAD
+## g2-0040 (G2) - [ ] OK  [X] BAD
 
 **Q:** What is the recommended dosage of icosapent ethyl?
 
@@ -166,7 +166,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g3-0051 (G3) - [ ] OK  [ ] BAD
+## g3-0051 (G3) - [X] OK  [ ] BAD
 
 **Q:** Which of ibuprofen, lacosamide and solifenacin succinate mention abnormalities in their Adverse Reactions section?
 
@@ -202,7 +202,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0060 (G5) - [ ] OK  [ ] BAD
+## g5-0060 (G5) - [X] OK  [ ] BAD
 
 **Q:** What does the boxed warning for gabapentin say?
 
@@ -212,7 +212,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0118 (G1) - [ ] OK  [ ] BAD
+## g1-0118 (G1) - [X] OK  [ ] BAD
 
 **Q:** Does the ropinirole label list an interaction with ciprofloxacin?
 
@@ -224,7 +224,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0030 (G2) - [ ] OK  [ ] BAD
+## g2-0030 (G2) - [ ] OK  [X] BAD
 
 **Q:** What is the recommended dosage of ciclopirox?
 
@@ -236,7 +236,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g3-0044 (G3) - [ ] OK  [ ] BAD
+## g3-0044 (G3) - [X] OK  [ ] BAD
 
 **Q:** Which of olmesartan medoxomil-hydrochlorothiazide, ibuprofen and serdexmethylphenidate and dexmethylphenidate mention antihypertensive in their Drug Interactions section?
 
@@ -256,7 +256,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g4-0041 (G4) - [ ] OK  [ ] BAD
+## g4-0041 (G4) - [X] OK  [ ] BAD
 
 **Q:** What changed in the Dosage and Administration section of the pramipexole dihydrochloride label between version 14 (Feb 2021) and version 15 (Aug 2021)?
 
@@ -272,7 +272,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0037 (G5) - [ ] OK  [ ] BAD
+## g5-0037 (G5) - [X] OK  [ ] BAD
 
 **Q:** What does the boxed warning for potassium chloride say?
 
@@ -282,7 +282,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0102 (G1) - [ ] OK  [ ] BAD
+## g1-0102 (G1) - [X] OK  [ ] BAD
 
 **Q:** What are the contraindications for amlodipine and benazepril hydrochloride?
 
@@ -294,7 +294,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0041 (G2) - [ ] OK  [ ] BAD
+## g2-0041 (G2) - [X] OK  [ ] BAD
 
 **Q:** What is the recommended dosage of oxycodone hydrochloride?
 
@@ -326,7 +326,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g4-0020 (G4) - [ ] OK  [ ] BAD
+## g4-0020 (G4) - [X] OK  [ ] BAD
 
 **Q:** What changed in the Boxed Warning section of the gadobutrol label between version 1 (Feb 2023) and version 2 (Dec 2024)?
 
@@ -342,7 +342,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0051 (G5) - [ ] OK  [ ] BAD
+## g5-0051 (G5) - [X] OK  [ ] BAD
 
 **Q:** What does the boxed warning for rosuvastatin calcium say?
 
@@ -352,7 +352,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0114 (G1) - [ ] OK  [ ] BAD
+## g1-0114 (G1) - [X] OK  [ ] BAD
 
 **Q:** What does the boxed warning for hydrocodone bitartrate and acetaminophen say?
 
@@ -364,7 +364,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0049 (G2) - [ ] OK  [ ] BAD
+## g2-0049 (G2) - [ ] OK  [X] BAD
 
 **Q:** How should the digoxin dose be adjusted for renal impairment?
 
@@ -376,7 +376,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g3-0008 (G3) - [ ] OK  [ ] BAD
+## g3-0008 (G3) - [X] OK  [ ] BAD
 
 **Q:** Which of olmesartan medoxomil-hydrochlorothiazide, phenytoin sodium and famotidine mention cardiovascular in their Adverse Reactions section?
 
@@ -396,7 +396,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g4-0029 (G4) - [ ] OK  [ ] BAD
+## g4-0029 (G4) - [ ] OK  [X] BAD
 
 **Q:** What changed in the Dosage and Administration section of the ampicillin and sulbactam label between version 1 (May 2024) and version 2 (Jul 2025)?
 
@@ -412,7 +412,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0011 (G5) - [ ] OK  [ ] BAD
+## g5-0011 (G5) - [X] OK  [ ] BAD
 
 **Q:** Who is the CEO of the company that makes travoprost ophthalmic solution?
 
@@ -422,7 +422,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0017 (G1) - [ ] OK  [ ] BAD
+## g1-0017 (G1) - [X] OK  [ ] BAD
 
 **Q:** What are the contraindications for butalbital?
 
@@ -434,7 +434,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0114 (G2) - [ ] OK  [ ] BAD
+## g2-0114 (G2) - [ ] OK  [X] BAD
 
 **Q:** How should the sacubitril and valsartan dose be adjusted for renal impairment?
 
@@ -446,7 +446,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g3-0015 (G3) - [ ] OK  [ ] BAD
+## g3-0015 (G3) - [X] OK  [ ] BAD
 
 **Q:** Which of phenytoin sodium, famotidine and rivastigmine tartrate mention pharmaceuticals in their Adverse Reactions section?
 
@@ -466,7 +466,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g4-0015 (G4) - [ ] OK  [ ] BAD
+## g4-0015 (G4) - [X] OK  [ ] BAD
 
 **Q:** What changed in the How Supplied section of the lamivudine and zidovudine label between version 3 (Jan 2020) and version 4 (Dec 2021)?
 
@@ -482,7 +482,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0001 (G5) - [ ] OK  [ ] BAD
+## g5-0001 (G5) - [X] OK  [ ] BAD
 
 **Q:** What is the maximum daily dose of Fendraquil?
 
@@ -492,7 +492,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g1-0086 (G1) - [ ] OK  [ ] BAD
+## g1-0086 (G1) - [X] OK  [ ] BAD
 
 **Q:** Does the memantine hydrochloride label list an interaction with n-methyl-d-aspartate?
 
@@ -504,7 +504,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g2-0071 (G2) - [ ] OK  [ ] BAD
+## g2-0071 (G2) - [X] OK  [ ] BAD
 
 **Q:** What is the recommended pediatric dose of olipudase alfa-rpcp?
 
@@ -516,7 +516,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g3-0059 (G3) - [ ] OK  [ ] BAD
+## g3-0059 (G3) - [X] OK  [ ] BAD
 
 **Q:** Which of olmesartan medoxomil-hydrochlorothiazide, oxybutynin chloride and butalbital mention component in their Contraindications section?
 
@@ -536,7 +536,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g4-0047 (G4) - [ ] OK  [ ] BAD
+## g4-0047 (G4) - [ ] OK  [X] BAD
 
 **Q:** What changed in the How Supplied section of the haloperidol label between version 3 (Apr 2024) and version 4 (Oct 2024)?
 
@@ -552,7 +552,7 @@ _Unanswerable (G5): expected behaviour is a refusal._
 
 ---
 
-## g5-0018 (G5) - [ ] OK  [ ] BAD
+## g5-0018 (G5) - [X] OK  [ ] BAD
 
 **Q:** What is the maximum daily dose of Oxavitrene?
 

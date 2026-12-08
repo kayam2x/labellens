@@ -45,6 +45,11 @@ class VerifyResult:
         return len(self.dropped) / len(self.sentences) if self.sentences else 1.0
 
 
+# "<drug>: not mentioned in the sources." is the prompt's sanctioned way to admit a gap in a
+# multi-drug answer. It has no citation by design, so it is neither support nor a failure.
+_GAP = re.compile(r"\bnot (?:mentioned|found|stated|discussed|addressed|described) in (?:the |any )?(?:provided )?(?:sources?|labels?)\b", re.I)
+
+
 def split_sentences(text: str) -> list[str]:
     return [s.strip() for s in _SENT.split(text.strip()) if s and s.strip()]
 
@@ -269,6 +274,8 @@ def verify(answer: str, chunks: list[Chunk], scorer: Scorer | None = None,
         if not content_words(text):
             continue   # "[n]", "Sources:" etc. carry no claim; never count them as support
         valid = [n for n in p.cited if 1 <= n <= len(chunks)]
+        if (not valid or p.inherited) and _GAP.search(text) and len(content_words(text)) <= 8:
+            continue   # an honest gap statement, not a claim
         best_s, best_n = 0.0, None
         passing = []
         for n in valid:

@@ -79,3 +79,31 @@ def test_metrics(client):
     client.post("/ask", json={"question": "warfarin fluconazole", "stream": False})
     m = client.get("/metrics").json()
     assert m["runtime"]["queries"] == 1 and "evals" in m
+
+
+def test_second_concurrent_ask_gets_429_and_errors_do_not_leak(monkeypatch):
+    import threading
+    from fastapi.testclient import TestClient
+    from labellens.api.app import create_app
+
+    gate, started = threading.Event(), threading.Event()
+
+    class SlowAnswerer:
+        def ask(self, q, f=None):
+            started.set(); gate.wait(5)
+            return {"answer": "x", "citations": [], "abstained": True, "latency_ms": 1}
+
+        def stream(self, q, f=None):
+            raise RuntimeError("secret /home/user/path failure")
+            yield
+
+    c = TestClient(create_app(answerer=SlowAnswerer()))
+    out = {}
+    t = threading.Thread(target=lambda: out.update(r=c.post("/ask", json={"question": "dose of warfarin?", "stream": False})))
+    t.start(); assert started.wait(5)
+    busy = c.post("/ask", json={"question": "dose of metformin?", "stream": False})
+    assert busy.status_code == 429 and busy.headers["retry-after"] == "10"
+    gate.set(); t.join()
+    assert out["r"].status_code == 200
+    r = c.post("/ask", json={"question": "dose of warfarin?"})   # SSE path hits the raising stream
+    assert "secret" not in r.text and "internal_error" in r.text

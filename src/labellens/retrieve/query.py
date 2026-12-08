@@ -15,6 +15,11 @@ _VERSION = re.compile(r"\b(?:versions?|v)\s*(\d{1,4})\b(?:\s*(?:and|to|vs\.?|,|-
 _YEAR = re.compile(r"\b(?:since|after|from|before|as of|in)\s+(19|20)(\d{2})\b", re.I)
 
 
+# "Which of A, B and C ...": wording that asks about the drugs side by side. Two drug names alone
+# are not enough ("does X's label warn about Y" names two drugs but asks about one label).
+CROSS_DRUG_CUE = re.compile(r"\b(which|compare|comparison|versus|vs\.?|each|both)\b", re.I)
+
+
 @dataclass
 class ParsedQuery:
     text: str
