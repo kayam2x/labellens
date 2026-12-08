@@ -6,7 +6,7 @@ Rule: one block per day, about 90 minutes of Kayam's time at most. Claude Code d
 Most posts in this space say "we use RAG and we know when not to answer" with no numbers and no repo. LabelLens can show: a public repo, a 300-question eval, a held-out test split, a failure table, and the cases where it refuses. Every day below adds one more piece of evidence, not one more feature.
 
 ## Day 0: ship what exists (Kayam, 40 min)
-- [ ] Run the tests, commit everything, secret-scan the history
+- [x] Run the tests, commit everything, secret-scan the history
 - [x] Make the repo public (done 2026-12-08)
 - [ ] Record the 60-second demo (travoprost dose, memantine renal, buspirone contraindications, fake drug refusal)
 - [ ] Post `linkedin-post.txt` with the video (Kayam posts)
@@ -45,3 +45,4 @@ The Pareto paper (arXiv 2409.15127) frames results as cost vs accuracy. Do that 
 ## Log
 - 2026-12-07: roadmap created. Repo still private, changes uncommitted, post not published.
 - 2026-12-08: Day 1 done. G3 re-run (10 questions, 7B): model NOT_FOUND 7/10 -> 2/10; test half answered 0/5 -> 5/5, tune half 3/5 -> 3/5. Not a clean held-out result (see ERROR_ANALYSIS). Data: evals/g3_after_raw.jsonl. Pushed b6fa4fe (scan clean).
+- 2026-12-08: Day 0 partly done: tests, commit, secret scan, repo public, LICENSE, topics done. Demo video and LinkedIn post still open (Kayam).

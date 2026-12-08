@@ -1,0 +1,6 @@
+flowchart LR
+  A["1. Ingest<br/>openFDA + DailyMed<br/>SPL to SQLite"] --> B["2. Index<br/>section chunks<br/>BM25 + bge-small"]
+  B --> C["3. Retrieve<br/>parse question<br/>fuse BM25 + dense"]
+  C --> D["4. Rerank<br/>bge-reranker-base<br/>top 8"]
+  D --> E["5. Answer<br/>qwen2.5 7B<br/>via Ollama"]
+  E --> F["6. Verify<br/>check each sentence<br/>cite or refuse"]
