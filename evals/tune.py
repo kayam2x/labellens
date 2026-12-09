@@ -15,6 +15,14 @@ LABELLENS_MIN_SCORE, LABELLENS_SUPPORT_THRESHOLD and max_drop_rate on the TUNE h
 G5; ties -> higher citation precision), then applies the chosen values unchanged to the TEST half.
 Gates are replayed exactly as Answerer.stream applies them, so the replay equals a live run with
 those settings (the LLM output does not depend on the gates).
+
+Full run (--full): `collect --full` runs ALL golden questions plus evals/golden_g5_new.jsonl (360
+questions) with qwen2.5:7b-instruct into evals/answers_raw_full.jsonl, never into answers_raw.jsonl.
+It needs Ollama (no StubLLM fallback), takes a lock so only one model job runs at a time, and resumes
+by skipping ids already done (an errored id is retried; the last row per id wins). Start it with
+`make eval-full`, which wraps it in `taskpolicy -b`. `report --raw PATH --out PATH` reads another
+rows file and writes another results file; the defaults leave answers_raw.jsonl and
+tune_results.json alone.
 """
 from __future__ import annotations
 
@@ -31,6 +39,10 @@ from .schema import load_golden
 
 ROOT = Path(__file__).resolve().parent
 RAW = ROOT / "answers_raw.jsonl"
+FULL_RAW = ROOT / "answers_raw_full.jsonl"
+G5_NEW = ROOT / "golden_g5_new.jsonl"
+FULL_LLM = "ollama:qwen2.5:7b-instruct"
+LOCK = ROOT / ".collect.lock"
 _SRC = ROOT.parent / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
@@ -45,7 +57,50 @@ def sample(items, per_cat: int, seed: int = 11):
     return out
 
 
+def read_rows(path) -> list[dict]:
+    """Rows of a raw file; the last row per id wins, so a retried error supersedes the failed row."""
+    by: dict[str, dict] = {}
+    p = Path(path)
+    if p.exists():
+        for l in p.read_text().splitlines():
+            if l.strip():
+                r = json.loads(l)
+                by[r["id"]] = r
+    return list(by.values())
+
+
+def full_items(golden, g5_new=G5_NEW):
+    """Every golden question plus the new unanswerable set. The two must not overlap."""
+    base, new = load_golden(golden), load_golden(g5_new)
+    ids = {i.id for i in base}
+    qs = {i.question.strip().lower() for i in base}
+    for i in new:
+        if i.id in ids or i.question.strip().lower() in qs:
+            raise ValueError(f"{i.id}: overlaps the existing golden set")
+    return base + new
+
+
+def planned(golden, per_cat: int, full: bool = False, g5_new=G5_NEW):
+    return full_items(golden, g5_new) if full else sample(load_golden(golden), per_cat)
+
+
+def _take_lock():
+    """One model job at a time, across every output file. Returns the open handle (keep it alive)."""
+    import fcntl
+    h = LOCK.open("w")
+    try:
+        fcntl.flock(h, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(f"another collect is already running ({LOCK}); one model job at a time")
+    return h
+
+
 def collect(a):
+    out = Path(a.out) if a.out else (FULL_RAW if a.full else RAW)
+    if a.full and out.resolve() == RAW.resolve():
+        raise SystemExit("refusing: --full must not write answers_raw.jsonl")
+    llm_name = a.llm or (FULL_LLM if a.full else "ollama:qwen2.5:3b")
+    _lock = _take_lock()   # noqa: F841  (held until the process exits)
     from labellens.answer import Answerer
     from labellens.answer.llm import OllamaLLM, StubLLM
     from labellens.answer.verify import get_scorer
@@ -53,8 +108,10 @@ def collect(a):
     from labellens.retrieve.core import get_index
     from .run import ollama_up
 
-    if a.llm.startswith("ollama") and ollama_up():
-        llm = OllamaLLM(model=a.llm.split(":", 1)[1] if ":" in a.llm else None, timeout=300)
+    if llm_name.startswith("ollama") and ollama_up():
+        llm = OllamaLLM(model=llm_name.split(":", 1)[1] if ":" in llm_name else None, timeout=300)
+    elif a.full:
+        raise SystemExit("ollama unreachable or --llm is not ollama:*; --full never falls back to StubLLM")
     else:
         print("ollama unavailable; using StubLLM", file=sys.stderr)
         llm = StubLLM()
@@ -64,12 +121,17 @@ def collect(a):
                                                                  mode="hybrid_rerank", index=index),
                    min_score=None, max_drop_rate=1.0, scorer=scorer, threshold=0.0,
                    scope=None)   # collect the model's raw behaviour; the scope gate is replayed in report
-    done = set()
-    if RAW.exists():
-        done = {json.loads(l)["id"] for l in RAW.read_text().splitlines() if l.strip()}
-    todo = [i for i in sample(load_golden(a.golden), a.per_cat) if i.id not in done]
-    print(f"{len(done)} done, {len(todo)} to go, llm={llm.name}, embedder={index.embedder.name}", file=sys.stderr)
-    with RAW.open("a") as f:
+    existing = read_rows(out)
+    if any(r["llm"] != llm.name for r in existing):
+        raise SystemExit(f"{out.name} holds rows from a different model; runs are never mixed")
+    done = {r["id"] for r in existing if not r.get("error")}   # errored ids are retried
+    items = planned(a.golden, a.per_cat, a.full, a.g5_new)
+    if a.full:
+        random.Random(11).shuffle(items)   # a partial run is then a representative slice
+    todo = [i for i in items if i.id not in done]
+    print(f"{len(done)} done, {len(todo)} to go, llm={llm.name}, embedder={index.embedder.name}, out={out.name}",
+          file=sys.stderr)
+    with out.open("a") as f:
         for n, it in enumerate(todo, 1):
             t0 = time.time()
             try:
@@ -168,17 +230,22 @@ def score(rows, ms, t, mdr):
             "by_cat": {c: M.mean(v) for c, v in sorted(by.items())}}
 
 
-def split_ids(golden: str, per_cat: int = 10):
+def split_ids(golden: str, per_cat: int = 10, full: bool = False, g5_new=G5_NEW):
     """The tune/test split over the FULL planned sample, so a partial collection keeps every
     question in the half it was assigned to (splitting only the collected rows would move them)."""
-    planned = [{"id": i.id, "category": i.category} for i in sample(load_golden(golden), per_cat)]
-    tune, test = split(planned)
+    plan = [{"id": i.id, "category": i.category} for i in planned(golden, per_cat, full, g5_new)]
+    tune, test = split(plan)
     return {r["id"] for r in tune}, {r["id"] for r in test}
 
 
 def report(a):
-    rows = [json.loads(l) for l in RAW.read_text().splitlines() if l.strip()]
-    tune_ids, test_ids = split_ids(a.golden, a.per_cat)
+    raw = Path(a.raw) if a.raw else (FULL_RAW if a.full else RAW)
+    out_path = Path(a.out) if a.out else (ROOT / "tune_results.json" if raw.resolve() == RAW.resolve()
+                                         else ROOT / f"tune_results_{raw.stem}.json")
+    if raw.resolve() != RAW.resolve() and out_path.resolve() == (ROOT / "tune_results.json").resolve():
+        raise SystemExit("refusing: tune_results.json belongs to answers_raw.jsonl; pass a different --out")
+    rows = read_rows(raw)
+    tune_ids, test_ids = split_ids(a.golden, a.per_cat, a.full, a.g5_new)
     tune = [r for r in rows if r["id"] in tune_ids]
     test = [r for r in rows if r["id"] in test_ids]
     default = (None, 0.6, 0.5)
@@ -210,7 +277,7 @@ def report(a):
                               "G5": M.mean([float(r["not_found"]) for r in rows if not r["answerable"]])},
            "repaired": sum(bool(r.get("repaired")) for r in rows),
            "errors": sum(bool(r.get("error")) for r in rows)}
-    (ROOT / "tune_results.json").write_text(json.dumps(out, indent=2))
+    out_path.write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))
 
 
@@ -219,11 +286,18 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
     c.add_argument("--golden", default=str(ROOT / "golden.jsonl"))
-    c.add_argument("--llm", default="ollama:qwen2.5:3b")
+    c.add_argument("--llm", default=None, help="default ollama:qwen2.5:3b, or the 7b with --full")
     c.add_argument("--per-cat", type=int, default=10)
+    c.add_argument("--full", action="store_true", help="all golden questions + golden_g5_new.jsonl")
+    c.add_argument("--out", default=None, help="rows file to write and resume (default answers_raw_full.jsonl with --full)")
+    c.add_argument("--g5-new", default=str(G5_NEW))
     r = sub.add_parser("report")
     r.add_argument("--golden", default=str(ROOT / "golden.jsonl"))
     r.add_argument("--per-cat", type=int, default=10)
+    r.add_argument("--full", action="store_true", help="split over all golden questions + golden_g5_new.jsonl")
+    r.add_argument("--raw", default=None, help="rows file to read (default answers_raw_full.jsonl with --full)")
+    r.add_argument("--out", default=None, help="results json to write (default never tune_results.json for another rows file)")
+    r.add_argument("--g5-new", default=str(G5_NEW))
     a = ap.parse_args(argv)
     collect(a) if a.cmd == "collect" else report(a)
 

@@ -4,7 +4,7 @@ SUBSET ?= 500
 DB ?= data/labellens.db
 INDEX ?= data/index
 
-.PHONY: install ingest history index api web eval golden test demo
+.PHONY: install ingest history index api web eval eval-full golden test demo
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -30,6 +30,9 @@ golden:
 
 eval:
 	$(PY) -m evals.run --db $(DB) $(EVAL_ARGS)
+
+eval-full:  ## 360-question answer run, qwen2.5:7b, low priority, resumable -> evals/answers_raw_full.jsonl
+	taskpolicy -b $(PY) -m evals.tune collect --full --llm ollama:qwen2.5:7b-instruct
 
 test:
 	LABELLENS_MODELS=fake $(PY) -m pytest -q

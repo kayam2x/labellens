@@ -13,3 +13,4 @@ huggingface/
 *.safetensors
 .env
 *.tsbuildinfo
+evals/.collect.lock
