@@ -19,14 +19,13 @@ cd web && npm run dev          # UI on :3000
 ```
 Eval commands live in the Makefile and `evals/` (retrieval: `python -m evals.run`; answer level: `evals/tune.py collect` then `report`). Check `make help` or the Makefile before running.
 
-## State as of 2026-12-07
+## State as of 2026-12-09
 - Latest answer-level run (`evals/report_7b_v2.txt`, 100-question sample, 50 held-out): balanced accuracy 82.5% (70.0% with default thresholds), refused 30/30 unanswerable, citation precision 87.2%, answered 13/20 answerable.
 - Retrieval (`evals/results.md`, 300-question golden set): recall@8 86.2% hybrid + rerank vs 78.8% BM25, 82.5% dense.
 - Known weak spot: cross-drug comparison (G3) scored 0/5 on the test half. Fan-out retrieval (up to 6 drugs) and the "not mentioned in the sources" fix are built and unit-tested, not yet measured end to end.
-- Repo `kayam2x/labellens` was PRIVATE and has uncommitted changes (README, docs, evals). LinkedIn post text is drafted in `docs/LINKEDIN.md` and `linkedin-post.txt`, not posted.
-- Tester outreach leads and notes are in the Obsidian vault and the outputs folder. Nothing sent. Send only after Kayam says the go-ahead word.
+- Repo `kayam2x/labellens` is PUBLIC on GitHub. The LinkedIn post draft is in `docs/LINKEDIN.md` and has not been posted.
 
-## Workflow (Kayam's 7 phrases, from the Obsidian note "Build Workflow (7 Phrases)")
+## Workflow (Kayam's 7 phrases)
 1. Launch sub-agents: split work, run in parallel, make them cross-check each other.
 2. Write me an implementation spec before code.
 3. Interview me when scope is unclear.
