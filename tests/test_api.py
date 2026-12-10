@@ -81,6 +81,16 @@ def test_metrics(client):
     assert m["runtime"]["queries"] == 1 and "evals" in m
 
 
+def test_metrics_serves_answers_v2_with_its_file_name(client):
+    m = client.get("/metrics").json()
+    assert "answers_v2" in m
+    if m["answers_v2"] is not None:   # report present in this checkout
+        assert m["answers_v2_file"] == "report_7b_v2.txt"
+        assert m["answers_v2"]["test"]["n"] == m["answers_v2"]["n_test"]
+    else:
+        assert m["answers_v2_file"] is None
+
+
 def test_second_concurrent_ask_gets_429_and_errors_do_not_leak(monkeypatch):
     import threading
     from fastapi.testclient import TestClient
