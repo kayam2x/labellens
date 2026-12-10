@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronRight, Square } from "lucide-react";
-import { API_MODE, ask, healthStatus } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { API_MODE, STATIC, ask, healthStatus } from "@/lib/api";
 import type { AskResponse, Citation } from "@/lib/types";
 import { AnswerText } from "@/components/answer-text";
 import { SourcePanel } from "@/components/source-panel";
@@ -88,7 +89,15 @@ function Pending({ t, now, warm }: { t: Turn; now: number; warm: boolean }) {
   );
 }
 
-export default function ChatPage() {
+function StaticRedirect() {
+  const router = useRouter();
+  useEffect(() => { router.replace("/architecture/"); }, [router]);
+  return null;
+}
+
+export default function Page() { return STATIC ? <StaticRedirect /> : <ChatPage />; }
+
+function ChatPage() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
   const [active, setActive] = useState<{ turn: number; n: number } | null>(null);

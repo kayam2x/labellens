@@ -4,7 +4,7 @@ SUBSET ?= 500
 DB ?= data/labellens.db
 INDEX ?= data/index
 
-.PHONY: install ingest history index api web eval eval-full golden test demo check-ollama
+.PHONY: install ingest history index api web eval eval-full golden test demo check-ollama pages
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -50,3 +50,6 @@ demo: check-ollama
 	@test -f $(INDEX)/meta.json || $(MAKE) index
 	@echo "API on :8000, web on :3000 (Ctrl-C stops both)"
 	trap "kill 0" EXIT; $(PY) -m labellens.api & (cd web && npm run dev) & wait
+
+pages:   ## build the static GitHub Pages site into web/out (what CI deploys)
+	cd web && STATIC_EXPORT=1 NEXT_PUBLIC_STATIC=1 npm run build

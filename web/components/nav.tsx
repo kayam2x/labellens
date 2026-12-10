@@ -3,14 +3,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
-import { API_MODE, health } from "@/lib/api";
+import { API_MODE, STATIC, health } from "@/lib/api";
 
-const links = [{ href: "/", label: "Ask" }, { href: "/diff", label: "Label changes" }, { href: "/metrics", label: "Evals" }, { href: "/architecture", label: "Architecture" }];
+const allLinks = [{ href: "/", label: "Ask" }, { href: "/diff", label: "Label changes" }, { href: "/metrics", label: "Evals" }, { href: "/architecture", label: "Architecture" }];
+// The Pages build has no backend, so only the architecture page is linked.
+const links = STATIC ? allLinks.filter((l) => l.href === "/architecture") : allLinks;
 
 export function Nav() {
   const path = usePathname();
   const [up, setUp] = useState<boolean | null>(null);
-  useEffect(() => { if (API_MODE === "live") health().then(setUp); }, []);
+  useEffect(() => { if (API_MODE === "live" && !STATIC) health().then(setUp); }, []);
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b sm:gap-6 border-border px-4">
       <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
@@ -24,7 +26,7 @@ export function Nav() {
         ))}
       </nav>
       <span className="ml-auto flex items-center gap-1.5 text-xs text-muted max-sm:hidden">
-        {API_MODE === "mock" ? "Mock data" : <><span className={cn("size-1.5 rounded-full", up ? "bg-ok" : up === false ? "bg-danger" : "bg-border")} aria-hidden />{up === false ? "API offline" : "Live API"}</>}
+        {STATIC ? <a href="https://github.com/kayam2x/labellens" className="hover:text-foreground">GitHub</a> : API_MODE === "mock" ? "Mock data" : <><span className={cn("size-1.5 rounded-full", up ? "bg-ok" : up === false ? "bg-danger" : "bg-border")} aria-hidden />{up === false ? "API offline" : "Live API"}</>}
       </span>
     </header>
   );

@@ -1,6 +1,8 @@
 import type { AskEvent, AskResponse, DiffResponse, LabelDoc, MetricsResponse } from "./types";
 import { mockAsk, mockDiff, mockLabels, mockMetrics } from "./mock";
 
+/** True in the GitHub Pages build: no backend, metrics come from a snapshot of evals/. */
+export const STATIC = process.env.NEXT_PUBLIC_STATIC === "1";
 export const API_MODE = (process.env.NEXT_PUBLIC_LABELLENS_API ?? "live") === "mock" ? "mock" : "live";
 const BASE = (process.env.NEXT_PUBLIC_LABELLENS_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 

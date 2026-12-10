@@ -3,10 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "snapshot": "python3 ../scripts/snapshot_metrics.py",
+    "predev": "npm run snapshot",
     "dev": "next dev",
+    "prebuild": "npm run snapshot",
     "build": "next build",
     "start": "next start",
+    "pretypecheck": "npm run snapshot",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run snapshot",
     "test": "vitest run"
   },
   "dependencies": {

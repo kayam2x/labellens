@@ -14,3 +14,5 @@ huggingface/
 .env
 *.tsbuildinfo
 evals/.collect.lock
+web/lib/metrics.snapshot.json
+web/out/
