@@ -27,6 +27,8 @@ The answer-level numbers come from a 100-question sample (`qwen2.5:7b-instruct`)
 
 ![Six steps: ingest, index, retrieve, rerank, answer, verify](docs/architecture.png)
 
+Interactive version: run make demo and open localhost:3000/architecture
+
 1. Ingest. Pull labels from openFDA and older versions from DailyMed. Parse the SPL XML and map every section to its LOINC code, so "boxed warning" means the same thing on every label. Tables are extracted cell by cell.
 2. Index. Split labels into section-level chunks. Build a BM25 index and a dense index (`bge-small-en-v1.5`, Qdrant).
 3. Retrieve. Read the question for drug names, sections and versions. Search both indexes and fuse the results.
