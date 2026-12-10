@@ -3,11 +3,11 @@ import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Background, BackgroundVariant, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import { COLUMNS, EDGES, STAGES, stageMetrics, type StageId } from "@/lib/arch";
+import { GAP_X, NODE_W, stageFlowNodes } from "@/lib/arch-nodes";
 import type { MetricsResponse } from "@/lib/types";
 import { CaptionNodeView, StageNode, type StageFlowNode } from "./stage-node";
 import { DetailPanel } from "./detail-panel";
 
-const NODE_W = 188, GAP_X = 44, ROW_H = 92, CAPTION_H = 46;
 const VERTICAL = new Set(["ingest-chunking", "verifier-abstain"]);   // stacked in one column
 const nodeTypes = { stage: StageNode, caption: CaptionNodeView };
 
@@ -25,15 +25,7 @@ export function ArchFlow({ metrics, unavailableReason }: { metrics: MetricsRespo
       id: `cap-${i}`, type: "caption", position: { x: i * (NODE_W + GAP_X), y: 0 }, data: c,
       draggable: false, selectable: false, focusable: false,
     }));
-    const stages: StageFlowNode[] = STAGES.map((s, i) => ({
-      id: s.id, type: "stage",
-      position: { x: s.col * (NODE_W + GAP_X), y: CAPTION_H + s.row * ROW_H },
-      data: {
-        id: s.id, label: s.label, index: i + 1, headline: results[s.id].headline,
-        hasNumber: results[s.id].status === "measured", selected: s.id === selected, onSelect,
-      },
-      draggable: false, selectable: false,
-    }));
+    const stages: StageFlowNode[] = stageFlowNodes(results, selected, onSelect);
     return [...captions, ...stages];
   }, [results, selected, onSelect]);
 

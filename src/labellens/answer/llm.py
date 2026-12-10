@@ -34,6 +34,7 @@ class OllamaLLM:
         import requests
         r = requests.post(f"{self.host}/api/chat", stream=True, timeout=self.timeout,
                           json={"model": self.model, "messages": messages, "stream": True,
+                                "keep_alive": os.getenv("LABELLENS_KEEP_ALIVE", "30m"),
                                 "options": self._options()})
         r.raise_for_status()
         import time as _t

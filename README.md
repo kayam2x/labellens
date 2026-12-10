@@ -2,7 +2,8 @@
 
 LabelLens answers questions about FDA drug labels. Every sentence in an answer cites the label section and version it came from. If the labels do not support an answer, it says "not found in the labels" instead of guessing.
 
-> **Not medical advice.** This is a portfolio and research project. Answers can be wrong or out of date. Check the official label and ask a clinician or pharmacist.
+> **Research prototype. Not medical advice. Not for clinical decisions. Answers come only from FDA labels, with citations.**
+> Answers can be wrong or out of date. Check the official label and ask a clinician or pharmacist.
 
 ![A cited answer from the 7B model, with the source section highlighted](docs/screenshots/chat-1440.png)
 
@@ -10,7 +11,7 @@ LabelLens answers questions about FDA drug labels. Every sentence in an answer c
 
 - **86.2% recall@8.** The right label section is in the top 8 results for 86.2% of 240 answerable questions (hybrid search plus reranking). Source: `evals/results.md`.
 - **30 of 30 refusals.** On the held-out half of the answer test, the model refused all 30 unanswerable questions. An earlier run refused 28 of 30. Source: `evals/report_7b_v2.txt`, `evals/report_7b_prev.txt`.
-- **87.2% citation precision.** Of the 13 answerable held-out questions it answered, 87.2% of the citations pointed at the expected section. Source: `evals/report_7b_v2.txt`.
+- **87.2% citation precision.** Of the 13 answerable held-out questions it answered, 87.2% of the citations pointed at the expected section. Answer-level, section match, 13 answered questions, threshold 0.0: it counts distinct cited passages per answer against the gold set_id, section and version, so it does not show that every cited passage supports every sentence. The demo's default support threshold is 0.6, not the tuned 0.0 this number was scored at. Source: `evals/report_7b_v2.txt`.
 
 The answer-level numbers come from a 100-question sample (`qwen2.5:7b-instruct`). I tuned the refusal thresholds on 50 questions and scored the other 50. Of those 50, 20 had answers in the labels and 30 did not. One question moves the answer rate by 5 points.
 

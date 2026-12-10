@@ -4,7 +4,7 @@ SUBSET ?= 500
 DB ?= data/labellens.db
 INDEX ?= data/index
 
-.PHONY: install ingest history index api web eval eval-full golden test demo
+.PHONY: install ingest history index api web eval eval-full golden test demo check-ollama
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -37,7 +37,15 @@ eval-full:  ## 360-question answer run, qwen2.5:7b, low priority, resumable -> e
 test:
 	LABELLENS_MODELS=fake $(PY) -m pytest -q
 
-demo:
+OLLAMA_URL ?= http://localhost:11434
+LLM_MODEL ?= qwen2.5:7b-instruct
+
+check-ollama:  ## fail fast with a clear message if the local LLM is not reachable
+	@[ "$$LABELLENS_LLM" = "stub" ] || { \
+	  tags=$$(curl -sf -m 3 $(OLLAMA_URL)/api/tags) || { echo "ERROR: Ollama is not reachable at $(OLLAMA_URL). Start it with: brew services start ollama"; exit 1; }; \
+	  echo "$$tags" | grep -q '"$(LLM_MODEL)"' || { echo "ERROR: model $(LLM_MODEL) is not pulled. Run: ollama pull $(LLM_MODEL)"; exit 1; }; }
+
+demo: check-ollama
 	@test -f $(DB) || $(MAKE) ingest
 	@test -f $(INDEX)/meta.json || $(MAKE) index
 	@echo "API on :8000, web on :3000 (Ctrl-C stops both)"

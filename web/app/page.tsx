@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronRight, Square } from "lucide-react";
-import { API_MODE, ask } from "@/lib/api";
+import { API_MODE, ask, healthStatus } from "@/lib/api";
 import type { AskResponse, Citation } from "@/lib/types";
 import { AnswerText } from "@/components/answer-text";
 import { SourcePanel } from "@/components/source-panel";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { fmtClock, fmtMs, sectionTitle } from "@/lib/format";
+import { fmtClock, fmtMs, resolveCitation, sectionTitle } from "@/lib/format";
 
 interface Turn {
   id: number; question: string; text: string; streaming: boolean; started: number; gotToken: boolean;
@@ -23,6 +23,8 @@ const EXAMPLES = API_MODE === "mock" ? [
   "What are the contraindications for phenobarbital?",
   "What is the maximum daily dose of Fendraquil?",
 ];
+
+const DISCLAIMER = "Research prototype. Not medical advice. Not for clinical decisions. Answers come only from FDA labels, with citations.";
 
 const REASONS: Record<string, string> = {
   low_retrieval_score: "No label section matched the question closely enough to answer from.",
@@ -75,12 +77,12 @@ function Audit({ r }: { r: AskResponse }) {
   );
 }
 
-function Pending({ t, now }: { t: Turn; now: number }) {
+function Pending({ t, now, warm }: { t: Turn; now: number; warm: boolean }) {
   const sec = (now - t.started) / 1000;
   return (
     <div className="flex items-center gap-3 text-sm text-muted" role="status">
       <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-50" /><span className="relative inline-flex size-2 rounded-full bg-accent" /></span>
-      <span>{t.gotToken ? "Drafting answer; citations are verified when it finishes" : "Retrieving and reranking label sections"}</span>
+      <span>{t.gotToken ? "Drafting answer; citations are verified when it finishes" : !warm ? "Warming up: loading models for the first question" : "Retrieving and reranking label sections"}</span>
       <span className="tabular ml-auto font-mono">{fmtClock(sec)}</span>
     </div>
   );
@@ -91,11 +93,22 @@ export default function ChatPage() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState<{ turn: number; n: number } | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [warm, setWarm] = useState(true);
   const stopRef = useRef(false);
   const busy = turns.some((t) => t.streaming);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!busy) return; const h = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(h); }, [busy]);
+  useEffect(() => {
+    if (API_MODE !== "live") return;
+    let stop = false; let h: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const s = await healthStatus(); if (stop) return;
+      setWarm(s.warm || !s.up);
+      if (s.up && !s.warm) h = setTimeout(poll, 2000);
+    };
+    poll(); return () => { stop = true; clearTimeout(h); };
+  }, []);
   const update = (id: number, patch: Partial<Turn>) => setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
 
   async function submit(question: string) {
@@ -118,7 +131,7 @@ export default function ChatPage() {
     if (first) setActive({ turn: id, n: first.n });
   }
 
-  const activeCitation = active ? turns.find((t) => t.id === active.turn)?.citations.find((c) => c.n === active.n) ?? null : null;
+  const activeCitation = resolveCitation(turns, active);
 
   return (
     <div className="flex h-full flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:grid-rows-[minmax(0,1fr)_auto]">
@@ -134,6 +147,7 @@ export default function ChatPage() {
                   ))}
                 </ul>
                 {API_MODE === "live" && <p className="mt-4 text-xs text-muted">Answers come from a 7B model running locally on CPU, so expect roughly 10 to 20 seconds per question.</p>}
+                {!warm && <p role="status" className="mt-2 text-xs text-muted">Warming up the models. The first answer may take about 20 seconds.</p>}
               </div>
             )}
             <div className="space-y-12">
@@ -146,7 +160,7 @@ export default function ChatPage() {
                       : !t.streaming && t.stopped ? <p className="text-sm text-muted">Stopped.</p>
                       : t.streaming ? (
                         <div className="space-y-3">
-                          <Pending t={t} now={now} />
+                          <Pending t={t} now={now} warm={warm} />
                           {t.text && <p className="max-h-40 overflow-hidden whitespace-pre-wrap font-mono text-xs leading-relaxed text-muted">{t.text}</p>}
                         </div>
                       )
@@ -189,6 +203,7 @@ export default function ChatPage() {
               ? <Button type="button" size="icon" variant="outline" aria-label="Stop" onClick={() => { stopRef.current = true; }}><Square className="size-3.5" /></Button>
               : <Button type="submit" size="icon" aria-label="Ask" disabled={!q.trim()}><ArrowUp className="size-4" /></Button>}
           </div>
+          <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-muted">{DISCLAIMER}</p>
         </form>
     </div>
   );

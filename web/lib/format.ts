@@ -93,8 +93,17 @@ export function fmtMs(ms?: number | null): string {
   if (ms < 60000) return `${(ms / 1000).toFixed(1)} s`;
   return `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`;
 }
-export function fmtPct(v?: number | null, digits = 0): string {
-  return v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(digits)}%`;
+/** The one rounding rule for every percentage in web/: round to `d` decimals (0 or 1), and send an exact tie to the
+ *  even digit. evals/results.md and the README are written by Python, which does this (81.25 -> 81.2); JavaScript's
+ *  toFixed rounds the same tie up (81.3), so pages using it would disagree with the files the numbers come from. */
+export function fixedHalfEven(x: number, d: 0 | 1 = 1): string {
+  const tie = Number.isInteger(x * 2 ** (d + 1)) && !Number.isInteger(x * 2 ** d);   // exactly representable ties only
+  if (!tie) return x.toFixed(d);
+  const t = x * 10 ** d, lo = Math.floor(t);
+  return ((lo % 2 === 0 ? lo : lo + 1) / 10 ** d).toFixed(d);
+}
+export function fmtPct(v?: number | null, digits: 0 | 1 = 0): string {
+  return v == null || !Number.isFinite(v) ? "—" : `${fixedHalfEven(v * 100, digits)}%`;
 }
 export function fmtClock(sec: number): string {
   return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
@@ -144,4 +153,21 @@ export function mdSections(md: string): { title: string; blocks: MdBlock[] }[] {
     res[res.length - 1].blocks.push(b);
   }
   return res;
+}
+
+/** The citation the source panel shows: looked up by answer (turn) id AND n, so two answers that both cite [1] never collide. */
+export function resolveCitation<C extends { n: number }>(
+  turns: { id: number; citations: C[] }[], active: { turn: number; n: number } | null,
+): C | null {
+  if (!active) return null;
+  return turns.find((t) => t.id === active.turn)?.citations.find((c) => c.n === active.n) ?? null;
+}
+
+/** Which citation chips to show for one run like [1][2][3][4][5]. Runs of 3 or more collapse to the first two plus
+ *  "+N"; the active chip is never hidden, and an expanded run shows everything. Only display: nothing is removed. */
+export function collapseChips(nums: number[], active: number | null | undefined, expanded: boolean): { shown: number[]; hidden: number } {
+  const KEEP = 2;
+  if (expanded || nums.length <= KEEP + 1) return { shown: nums, hidden: 0 };
+  const shown = nums.filter((n, i) => i < KEEP || n === active);
+  return { shown, hidden: nums.length - shown.length };
 }

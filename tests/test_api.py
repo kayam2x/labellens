@@ -117,3 +117,8 @@ def test_second_concurrent_ask_gets_429_and_errors_do_not_leak(monkeypatch):
     assert out["r"].status_code == 200
     r = c.post("/ask", json={"question": "dose of warfarin?"})   # SSE path hits the raising stream
     assert "secret" not in r.text and "internal_error" in r.text
+
+
+def test_health_reports_warm_with_injected_answerer():
+    c = TestClient(create_app(Answerer(llm=StubLLM(), retrieve_fn=fake_retrieve)))
+    assert c.get("/health").json() == {"ok": True, "warm": True}
