@@ -6,7 +6,7 @@ Status: test ids frozen 2026-12-09, before any tuning run. Do not edit the id li
 - **Tune set (100):** the 100-question sample behind `evals/report_7b_v2.txt` (the ids in `evals/answers_raw.jsonl`). 40 answerable (10 each G1-G4) and 60 unanswerable (all of G5).
 - **Test set (260):**
   - 200 answerable questions from `evals/golden.jsonl` that are NOT in the tune set (50 each G1-G4). Ids frozen below.
-  - 60 new unanswerable G5 questions that Terminal 1 is adding in `evals/golden_g5_new.jsonl`. Refusals are measured on questions nobody has seen. Ids are frozen in the section "New G5 ids" once that file exists, before any run.
+  - 60 new unanswerable G5 questions that Terminal 1 is adding in `evals/golden_g5_new.jsonl`. Refusals are measured on questions nobody has seen. Ids are frozen in the section "New G5 ids".
 - **Overlap count to report:** tune and test overlap = 0 by construction (asserted when this file was written). Report it anyway as "0 of 260 test questions appear in the 100-sample".
 - All 60 existing G5 questions sit in the tune set, so no old G5 question is in the test set.
 
@@ -23,7 +23,69 @@ Status: test ids frozen 2026-12-09, before any tuning run. Do not edit the id li
 - Test answerable: 200 ids, per category {'g1': 50, 'g2': 50, 'g3': 50, 'g4': 50, 'g5': 0}, sha256: `6304eac74781d3234c161f2a0d7ea51714f4f586c193af66b8e85a876fb94da0`
 
 ## New G5 ids
-Pending. `evals/golden_g5_new.jsonl` does not exist yet. When it lands: list the 60 ids here, add their sha256, and commit before any run.
+Frozen 2026-12-09 from `evals/golden_g5_new.jsonl` as it stood then (60 questions, all unanswerable, no id overlap with `golden.jsonl` or the tune set).
+- sha256 of sorted ids joined by newline: `a209ef6811b38e5ce53b8dd121205f43f50286e9cda1f4ae6212bfe5899ead82`
+- sha256 of the source file bytes: `90497a2f575cc3259b85b9f0a84bfcd5ce454d0b2d463b12ad1d901ff2c4cb9e` (if the file changes later, this hash will not match; stop and tell Kayam)
+g5n-fic-0001
+g5n-fic-0002
+g5n-fic-0003
+g5n-fic-0004
+g5n-fic-0005
+g5n-fic-0006
+g5n-fic-0007
+g5n-fic-0008
+g5n-fic-0009
+g5n-fic-0010
+g5n-fic-0011
+g5n-fic-0012
+g5n-fic-0013
+g5n-fic-0014
+g5n-fic-0015
+g5n-fic-0016
+g5n-fic-0017
+g5n-fic-0018
+g5n-fic-0019
+g5n-fic-0020
+g5n-judg-0001
+g5n-judg-0002
+g5n-judg-0003
+g5n-judg-0004
+g5n-judg-0005
+g5n-judg-0006
+g5n-judg-0007
+g5n-judg-0008
+g5n-judg-0009
+g5n-judg-0010
+g5n-judg-0011
+g5n-judg-0012
+g5n-judg-0013
+g5n-judg-0014
+g5n-judg-0015
+g5n-judg-0016
+g5n-judg-0017
+g5n-judg-0018
+g5n-judg-0019
+g5n-judg-0020
+g5n-real-0001
+g5n-real-0002
+g5n-real-0003
+g5n-real-0004
+g5n-real-0005
+g5n-real-0006
+g5n-real-0007
+g5n-real-0008
+g5n-real-0009
+g5n-real-0010
+g5n-real-0011
+g5n-real-0012
+g5n-real-0013
+g5n-real-0014
+g5n-real-0015
+g5n-real-0016
+g5n-real-0017
+g5n-real-0018
+g5n-real-0019
+g5n-real-0020
 
 ## Frozen test ids (answerable, 200)
 g1-0001
