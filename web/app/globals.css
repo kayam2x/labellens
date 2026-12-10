@@ -45,6 +45,37 @@
     --del: oklch(0.32 0.06 28);
   }
 }
+/* /architecture is always dark. The page adds .force-dark to <html> while mounted (same values as the dark scheme above). */
+:root.force-dark {
+  color-scheme: dark;
+  --background: oklch(0.18 0.008 250);
+  --surface: oklch(0.21 0.009 250);
+  --surface-2: oklch(0.25 0.01 250);
+  --foreground: oklch(0.94 0.005 95);
+  --muted: oklch(0.72 0.01 250);
+  --border: oklch(0.3 0.01 250);
+  --accent: oklch(0.74 0.09 195);
+  --accent-fg: oklch(0.18 0.008 250);
+  --accent-soft: oklch(0.3 0.04 195);
+  --mark: oklch(0.45 0.09 95);
+  --danger: oklch(0.72 0.14 28);
+  --danger-soft: oklch(0.28 0.05 28);
+  --ok: oklch(0.75 0.11 150);
+  --ins: oklch(0.32 0.06 150);
+  --del: oklch(0.32 0.06 28);
+}
+/* React Flow, mapped onto the app's tokens. Static, thin edges; no motion. */
+.arch-flow.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--border);
+  --xy-edge-stroke-default: var(--border);
+  --xy-attribution-background-color: transparent;
+  background: transparent;
+}
+.arch-flow .react-flow__attribution { font-size: 10px; opacity: 0.6; }
+.arch-flow .react-flow__attribution a { color: var(--muted); }
+.arch-flow .react-flow__node { cursor: default; }
+.arch-flow .react-flow__handle { opacity: 0; pointer-events: none; }
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);

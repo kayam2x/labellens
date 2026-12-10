@@ -33,13 +33,20 @@ export interface MetricsResponse {
   evals: { rows?: EvalRow[]; [k: string]: unknown } | null;
   evals_markdown: string | null;
   answers?: AnswerReport | null;
+  /** Answer-level report the architecture page reads, with the file it came from. */
+  answers_v2?: AnswerReport | null;
+  answers_v2_file?: string | null;
 }
 export interface AnswerSplit {
-  n: number; balanced_accuracy: number | null; answer_rate_answerable: number | null; refusal_rate_g5: number | null;
+  n: number; abstention_accuracy?: number | null; balanced_accuracy: number | null; answer_rate_answerable: number | null; refusal_rate_g5: number | null;
   citation_precision: number | null; n_answered: number; by_cat: Record<string, number>;
 }
 export interface AnswerReport {
   llm: string; embedder?: string; n: number; n_test: number; n_tune: number;
   test: AnswerSplit; test_defaults?: AnswerSplit; tune?: AnswerSplit;
   latency_ms?: { p50: number; p95: number };
+  tokens_per_query?: number;
+  collected?: { tune: Record<string, number>; test: Record<string, number> };
+  chosen?: { LABELLENS_MIN_SCORE: number | null; LABELLENS_SUPPORT_THRESHOLD: number; max_drop_rate: number };
+  verifier_support_raw?: number;
 }

@@ -18,6 +18,7 @@ from . import store
 
 from labellens.answer.scope import ScopeGate
 REPO = Path(__file__).resolve().parents[3]
+ANSWERS_V2_FILE = "report_7b_v2.txt"   # answer-level report shown on the web /architecture page
 
 
 _FILTER_KEYS = {"drug", "section", "set_id", "version", "as_of", "versions", "latest", "n_latest", "kind"}
@@ -162,7 +163,15 @@ def create_app(answerer: Answerer | None = None) -> FastAPI:
                 answers = json.loads(ap.read_text())
             except json.JSONDecodeError:
                 answers = None
+        # The architecture page reads this report (held-out test split) and shows its file name.
+        answers_v2, v2p = None, REPO / "evals" / ANSWERS_V2_FILE
+        if v2p.exists():
+            try:
+                answers_v2 = json.loads(v2p.read_text())
+            except json.JSONDecodeError:
+                answers_v2 = None
         return {"runtime": state["stats"].snapshot(), "evals": evals, "answers": answers,
+                "answers_v2": answers_v2, "answers_v2_file": ANSWERS_V2_FILE if answers_v2 else None,
                 "evals_markdown": mp.read_text() if mp.exists() else None}
 
     return app

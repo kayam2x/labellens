@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { API_MODE, health } from "@/lib/api";
 
-const links = [{ href: "/", label: "Ask" }, { href: "/diff", label: "Label changes" }, { href: "/metrics", label: "Evals" }];
+const links = [{ href: "/", label: "Ask" }, { href: "/diff", label: "Label changes" }, { href: "/metrics", label: "Evals" }, { href: "/architecture", label: "Architecture" }];
 
 export function Nav() {
   const path = usePathname();
