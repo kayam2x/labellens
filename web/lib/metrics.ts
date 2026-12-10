@@ -3,7 +3,8 @@ export interface RetRow {
   system: string; recall?: number; mrr?: number; G1?: number; G2?: number; G3?: number; G4?: number; p50_ms?: number; p95_ms?: number;
 }
 type Key = Exclude<keyof RetRow, "system">;
-const pct = (v: number) => (v * 100).toFixed(1);
+import { fixedHalfEven } from "./format";
+const pct = (v: number) => fixedHalfEven(v * 100, 1);
 const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
 export const RET_COLS: { key: Key; label: string; title: string; fmt: (v: number) => string; higher: boolean }[] = [
   { key: "recall", label: "Recall@8", title: "Gold section in top 8", fmt: pct, higher: true },

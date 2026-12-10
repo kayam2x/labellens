@@ -2,6 +2,7 @@
 // numbers each stage shows. No measured number is typed in this file: every figure is read from the
 // payload at render time, and lib/arch.test.ts fails if prose here contains one.
 import type { AnswerReport, MetricsResponse } from "./types";
+import { fixedHalfEven } from "./format";
 
 export type StageId =
   | "ingest" | "chunking" | "bm25" | "dense" | "rrf" | "rerank" | "llm" | "verifier" | "abstain";
@@ -156,14 +157,8 @@ export interface StageMetrics {
 interface RetrievalRow { "recall@k": number; mrr: number; n: number; p50_ms: number; p95_ms: number }
 type Metrics = MetricsResponse | null;
 
-/** One decimal, rounding an exact tie to the even digit. results.md is written by Python, which does this
- *  (81.25 -> 81.2); JavaScript's toFixed rounds the same tie up (81.3), so the page would disagree with the file. */
-export function fixed1(x: number): string {
-  const tie = Number.isInteger(x * 4) && !Number.isInteger(x * 2);   // exactly x.25 or x.75 in binary
-  if (!tie) return x.toFixed(1);
-  const t = x * 10, lo = Math.floor(t);
-  return ((lo % 2 === 0 ? lo : lo + 1) / 10).toFixed(1);
-}
+/** One decimal, ties to even. The rule itself lives in format.ts so every page shares it. */
+export const fixed1 = (x: number): string => fixedHalfEven(x, 1);
 export const pct = (v: number) => `${fixed1(v * 100)}%`;
 const ms = (v: number) => `${Math.round(v).toLocaleString("en-US")} ms`;
 const num = (v: number) => Math.round(v).toLocaleString("en-US");

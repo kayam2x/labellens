@@ -1,6 +1,8 @@
+"use client";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Citation } from "@/lib/types";
-import { sectionTitle } from "@/lib/format";
+import { collapseChips, sectionTitle } from "@/lib/format";
 
 /** Renders answer text, turning [n] markers into clickable citation chips. */
 export function AnswerText({ text, citations, active, onCite, className }: {
@@ -14,7 +16,7 @@ export function AnswerText({ text, citations, active, onCite, className }: {
         if (!/^\s*\[\d+\]/.test(p)) return <span key={i}>{p}</span>;
         const tail = p.match(/[.,;:]$/)?.[0] ?? "";
         const nums = [...p.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
-        return <span key={i} className="whitespace-nowrap">{" "}{nums.map((n, j) => <span key={j}>{chip(n)}</span>)}{tail}</span>;
+        return <span key={i} className="whitespace-nowrap">{" "}<ChipRun nums={nums} active={active} chip={chip} />{tail}</span>;
       })}
     </p>
   );
@@ -30,4 +32,23 @@ export function AnswerText({ text, citations, active, onCite, className }: {
           </button>
         );
   }
+}
+
+/** One run of chips. Three or more collapse to the first two plus a "+N" button; the verifier's choices are unchanged. */
+function ChipRun({ nums, active, chip }: { nums: number[]; active?: number | null; chip: (n: number) => React.ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const { shown, hidden } = collapseChips(nums, active, expanded);
+  const rest = nums.filter((n) => !shown.includes(n));
+  return (
+    <>
+      {shown.map((n, j) => <span key={j}>{chip(n)}</span>)}
+      {hidden > 0 && (
+        <button type="button" onClick={() => setExpanded(true)} aria-label={`Show ${hidden} more sources: ${rest.join(", ")}`}
+          title={`Also cited: ${rest.join(", ")}`}
+          className="mx-[1px] inline-flex h-[18px] items-center justify-center rounded-[3px] px-1 align-[2px] font-mono text-[11px] text-muted hover:text-foreground">
+          +{hidden}
+        </button>
+      )}
+    </>
+  );
 }
