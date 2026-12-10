@@ -23,9 +23,9 @@ Status: test ids frozen 2026-12-09, before any tuning run. Do not edit the id li
 - Test answerable: 200 ids, per category {'g1': 50, 'g2': 50, 'g3': 50, 'g4': 50, 'g5': 0}, sha256: `6304eac74781d3234c161f2a0d7ea51714f4f586c193af66b8e85a876fb94da0`
 
 ## New G5 ids
-Frozen 2026-12-09 from `evals/golden_g5_new.jsonl` as it stood then (60 questions, all unanswerable, no id overlap with `golden.jsonl` or the tune set).
+Frozen 2026-12-09 from `evals/golden_g5_new.jsonl` at master commit 180cadb (60 questions, all unanswerable, no id overlap with `golden.jsonl` or the tune set). Supersedes the earlier freeze taken from the uncommitted file.
 - sha256 of sorted ids joined by newline: `a209ef6811b38e5ce53b8dd121205f43f50286e9cda1f4ae6212bfe5899ead82`
-- sha256 of the source file bytes: `90497a2f575cc3259b85b9f0a84bfcd5ce454d0b2d463b12ad1d901ff2c4cb9e` (if the file changes later, this hash will not match; stop and tell Kayam)
+- sha256 of the file bytes at 180cadb: `90497a2f575cc3259b85b9f0a84bfcd5ce454d0b2d463b12ad1d901ff2c4cb9e` (if the file changes later, this hash will not match; stop and tell Kayam)
 g5n-fic-0001
 g5n-fic-0002
 g5n-fic-0003
