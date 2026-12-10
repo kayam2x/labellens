@@ -24,6 +24,8 @@ const EXAMPLES = API_MODE === "mock" ? [
   "What is the maximum daily dose of Fendraquil?",
 ];
 
+const DISCLAIMER = "Research prototype. Not medical advice. Not for clinical decisions. Answers come only from FDA labels, with citations.";
+
 const REASONS: Record<string, string> = {
   low_retrieval_score: "No label section matched the question closely enough to answer from.",
   model_not_found: "The retrieved label sections do not contain the answer.",
@@ -201,6 +203,7 @@ export default function ChatPage() {
               ? <Button type="button" size="icon" variant="outline" aria-label="Stop" onClick={() => { stopRef.current = true; }}><Square className="size-3.5" /></Button>
               : <Button type="submit" size="icon" aria-label="Ask" disabled={!q.trim()}><ArrowUp className="size-4" /></Button>}
           </div>
+          <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-muted">{DISCLAIMER}</p>
         </form>
     </div>
   );

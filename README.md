@@ -2,7 +2,8 @@
 
 LabelLens answers questions about FDA drug labels. Every sentence in an answer cites the label section and version it came from. If the labels do not support an answer, it says "not found in the labels" instead of guessing.
 
-> **Not medical advice.** This is a portfolio and research project. Answers can be wrong or out of date. Check the official label and ask a clinician or pharmacist.
+> **Research prototype. Not medical advice. Not for clinical decisions. Answers come only from FDA labels, with citations.**
+> Answers can be wrong or out of date. Check the official label and ask a clinician or pharmacist.
 
 ![A cited answer from the 7B model, with the source section highlighted](docs/screenshots/chat-1440.png)
 
