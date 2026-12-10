@@ -77,7 +77,12 @@ export const DIFF_EXAMPLES: { set_id: string; name: string }[] = API_MODE === "m
     ];
 export const DEMO_SET_ID = DIFF_EXAMPLES[0].set_id;
 
-export async function health(): Promise<boolean> {
-  if (API_MODE === "mock") return true;
-  try { const r = await fetch(BASE + "/health"); return r.ok; } catch { return false; }
+export async function healthStatus(): Promise<{ up: boolean; warm: boolean }> {
+  if (API_MODE === "mock") return { up: true, warm: true };
+  try {
+    const r = await fetch(BASE + "/health"); const d = await r.json().catch(() => ({}));
+    return { up: r.ok, warm: d.warm !== false };
+  } catch { return { up: false, warm: false }; }
 }
+
+export const health = async (): Promise<boolean> => (await healthStatus()).up;

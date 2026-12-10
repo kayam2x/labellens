@@ -5,6 +5,7 @@ import logging
 import os
 import statistics
 import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -73,11 +74,7 @@ class _Stats:
 
 
 def create_app(answerer: Answerer | None = None) -> FastAPI:
-    app = FastAPI(title="LabelLens", version="0.1.0",
-                  description="Cited Q&A over FDA drug labels. Not medical advice.")
-    app.add_middleware(CORSMiddleware, allow_origins=os.getenv("LABELLENS_CORS", "http://localhost:3000").split(","),
-                       allow_methods=["*"], allow_headers=["*"])
-    state = {"answerer": answerer, "stats": _Stats()}
+    state = {"answerer": answerer, "stats": _Stats(), "warm": answerer is not None}
     # One local model on a laptop CPU: queue nobody, tell extra callers to retry instead of piling up.
     slots = threading.BoundedSemaphore(max(1, int(os.getenv("LABELLENS_MAX_CONCURRENT", "1"))))
     log = logging.getLogger("labellens.api")
@@ -87,9 +84,38 @@ def create_app(answerer: Answerer | None = None) -> FastAPI:
             state["answerer"] = Answerer(scope=ScopeGate.from_env())
         return state["answerer"]
 
+    def warm_up():
+        """Load index, embedder, reranker and the Ollama model before the first question."""
+        try:
+            ans = get_answerer()
+            ans.get_chunks("warm up")
+            llm = ans.llm
+            if getattr(llm, "host", None):   # an empty /api/generate loads the model without generating
+                import requests
+                requests.post(f"{llm.host}/api/generate", timeout=120,
+                              json={"model": llm.model, "keep_alive": os.getenv("LABELLENS_KEEP_ALIVE", "30m")})
+        except Exception:
+            log.exception("warm-up failed; the first question will load models lazily")
+        finally:
+            state["warm"] = True
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        if state["answerer"] is None and os.getenv("LABELLENS_MODELS") != "fake" \
+                and os.getenv("LABELLENS_WARMUP", "1") != "0":
+            threading.Thread(target=warm_up, daemon=True).start()
+        else:
+            state["warm"] = True
+        yield
+
+    app = FastAPI(title="LabelLens", version="0.1.0", lifespan=lifespan,
+                  description="Cited Q&A over FDA drug labels. Not medical advice.")
+    app.add_middleware(CORSMiddleware, allow_origins=os.getenv("LABELLENS_CORS", "http://localhost:3000").split(","),
+                       allow_methods=["*"], allow_headers=["*"])
+
     @app.get("/health")
     def health():
-        return {"ok": True}
+        return {"ok": True, "warm": state["warm"]}
 
     @app.post("/ask")
     def ask(req: AskRequest, request: Request):

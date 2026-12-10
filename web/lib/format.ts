@@ -145,3 +145,11 @@ export function mdSections(md: string): { title: string; blocks: MdBlock[] }[] {
   }
   return res;
 }
+
+/** The citation the source panel shows: looked up by answer (turn) id AND n, so two answers that both cite [1] never collide. */
+export function resolveCitation<C extends { n: number }>(
+  turns: { id: number; citations: C[] }[], active: { turn: number; n: number } | null,
+): C | null {
+  if (!active) return null;
+  return turns.find((t) => t.id === active.turn)?.citations.find((c) => c.n === active.n) ?? null;
+}
