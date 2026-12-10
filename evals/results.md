@@ -13,6 +13,8 @@ Golden set: 300 questions {'G1': 60, 'G2': 60, 'G3': 60, 'G4': 60, 'G5': 60}. Em
 
 ## End-to-end (hybrid_rerank + answer)
 
+> **Older run (2026-10-31).** This block predates the current pipeline and the 7B re-run. For the current end-to-end numbers see `evals/report_7b_v2.txt`. It was not regenerated.
+
 | Metric | Value |
 |---|---|
 | Abstention accuracy | 53.7% |
