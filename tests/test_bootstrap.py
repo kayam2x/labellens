@@ -1,5 +1,6 @@
 """Bootstrap CI helper, checked against the existing 100-question sample (no models)."""
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ import evals.tune as T
 from evals.bootstrap import DEFAULTS, bootstrap_ci, outcomes
 
 RAW = Path(T.RAW)
+DB = Path(os.getenv("LABELLENS_DB", str(T.ROOT.parent / "data" / "labellens.db")))  # same path as tune.py's ScopeGate.from_db
 pytestmark = pytest.mark.skipif(not RAW.exists(), reason="answers_raw.jsonl missing")
 
 
@@ -31,6 +33,7 @@ def test_point_estimates_match_tune_score(rows, ids):
     assert ci["citation_precision"]["n"] == s["n_answered"]
 
 
+@pytest.mark.skipif(not DB.exists(), reason="needs the label database; the saved number was computed with it")
 def test_test_half_matches_saved_defaults_number(rows):
     tune_ids, test_ids = T.split_ids(str(T.ROOT / "golden.jsonl"), 10)
     saved = json.loads((T.ROOT / "tune_results.json").read_text())["test_defaults"]
