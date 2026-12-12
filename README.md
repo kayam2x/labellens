@@ -7,7 +7,7 @@
 > **Research prototype. Not medical advice. Not for clinical decisions. Answers come only from FDA labels, with citations.**
 > Answers can be wrong or out of date. Not affiliated with or endorsed by the FDA. Check the official label and ask a clinician or pharmacist.
 
-[GIF: demo]
+![LabelLens answering a drug-label question with a highlighted citation](docs/demo.gif)
 
 **Try the interactive architecture:** [LIVE: architecture link]
 
