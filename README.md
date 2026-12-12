@@ -9,7 +9,7 @@
 
 ![LabelLens answering a drug-label question with a highlighted citation](docs/demo.gif)
 
-**Try the interactive architecture:** [LIVE: architecture link]
+**Try the interactive architecture:** [kayam2x.github.io/labellens/architecture](https://kayam2x.github.io/labellens/architecture/)
 
 ## Three numbers
 
