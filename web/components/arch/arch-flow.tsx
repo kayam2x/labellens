@@ -59,7 +59,7 @@ export function ArchFlow({ metrics, unavailableReason }: { metrics: MetricsRespo
           forceColorMode="dark" fitView fitViewOptions={{ padding: "28px" }} minZoom={0.4} maxZoom={1.5}
           nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
           zoomOnScroll={false} preventScrolling={false} panOnDrag
-          proOptions={{ hideAttribution: false }}
+          proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--border)" />
                   </ReactFlow>

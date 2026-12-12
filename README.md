@@ -11,6 +11,8 @@
 
 **Try the interactive architecture:** [kayam2x.github.io/labellens/architecture](https://kayam2x.github.io/labellens/architecture/)
 
+Architecture diagram built with React Flow (xyflow.com).
+
 ## Three numbers
 
 - **86.2% recall@8.** The right label section is in the top 8 results for 86.2% of 240 answerable questions (hybrid search plus reranking). Source: `evals/results.md`.
