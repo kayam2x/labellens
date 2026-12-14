@@ -208,15 +208,162 @@ class Scorer(Protocol):
     def __call__(self, claim: str, evidence: str) -> float: ...
 
 
+# ---- rule layer: quantities, negation, direction (docs/spec-verifier-rules.md) ----------------
+def _unit_table() -> dict[str, tuple[str, float]]:
+    t: dict[str, tuple[str, float]] = {}
+    def add(dim, factor, *names):
+        for n in names:
+            t[n] = (dim, factor)
+    add("mass", 1e3, "kg", "kilogram", "kilograms")
+    add("mass", 1.0, "g", "gram", "grams")
+    add("mass", 1e-3, "mg", "milligram", "milligrams")
+    add("mass", 1e-6, "mcg", "ug", "µg", "μg", "microgram", "micrograms")
+    add("mass", 1e-9, "ng", "nanogram", "nanograms")
+    add("vol", 1.0, "l", "liter", "liters", "litre", "litres")
+    add("vol", 0.1, "dl", "deciliter", "deciliters")
+    add("vol", 1e-3, "ml", "milliliter", "milliliters", "millilitre", "millilitres")
+    add("vol", 1e-6, "ul", "µl", "μl", "microliter", "microliters")
+    for name, alias in (("iu", ("iu",)), ("unit", ("unit", "units")), ("meq", ("meq",)),
+                        ("mmol", ("mmol",)), ("mmhg", ("mmhg",)), ("pct", ("%", "percent"))):
+        add(name, 1.0, *alias)
+    return t
+
+
+_UNITS = _unit_table()
+_NUMTXT = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+_UNIT_ALT = "|".join(re.escape(u) for u in sorted(_UNITS, key=len, reverse=True))
+_QTY = re.compile(rf"(?<![\w.])({_NUMTXT})(?:\s*({_UNIT_ALT})(?![a-zµμ])(?:/([a-zµμ][a-z0-9µμ]*))?)?", re.I)
+_RANGE_GAP = re.compile(r"\s*(?:to|-|–|—|or|and)\s*", re.I)
+_DIGIT_LETTERS = str.maketrans("0123456789.-", "abcdefghijpn")
+
+
+@dataclass
+class _Q:
+    raw: str     # the number as written, commas removed
+    tok: str     # canonical digit-free token: dimension, denominator, value to 6 significant digits
+
+
+def _canon(text: str) -> tuple[str, list[_Q]]:
+    """`text` with every number+unit replaced by one canonical token (so 2 g and 2000 mg are the same
+    word), plus the list of those quantities. Case is kept (the sentence splitter needs it); numbers
+    without a unit are left as written."""
+    text = re.sub(r"/\s?m\s?2\b", "/m2", text.replace("²", "2"))   # label text has "mg/m²" and "mg/m 2"
+    ms = list(_QTY.finditer(text))
+    units = [m.group(2) and m.group(2).lower() for m in ms]
+    dens = [m.group(3) and m.group(3).lower() for m in ms]
+    dens = [None if d in ("day", "d") else d for d in dens]   # "14 mg once daily" is "14 mg/day"
+    for i in range(len(ms) - 2, -1, -1):   # "5 to 10 mg": the 5 takes the unit of the 10
+        if units[i] is None and units[i + 1] and _RANGE_GAP.fullmatch(text[ms[i].end():ms[i + 1].start()]):
+            units[i], dens[i] = units[i + 1], dens[i + 1]
+    out, qs, last = [], [], 0
+    for m, u, d in zip(ms, units, dens):
+        out.append(text[last:m.start()])
+        last = m.end()
+        raw = m.group(1).replace(",", "")
+        if u is None:
+            out.append(m.group(0))
+            continue
+        dim, factor = _UNITS[u]
+        key = re.sub(r"[^a-z0-9.\-]", "x", f"{dim}|{d or ''}|{float(raw) * factor:.6g}")
+        tok = "qty" + key.translate(_DIGIT_LETTERS)
+        qs.append(_Q(raw, tok))
+        out.append(f" {tok} " if m.group(2) is not None else tok)
+    out.append(text[last:])
+    return "".join(out), qs
+
+
+_NEG_IDIOM = re.compile(r"\b(?:not\s+(?:to\s+)?exceed|(?:no|not)\s+more\s+than|with\s+or\s+without|"
+                        r"whether\s+or\s+not|or\s+not)\b")   # limits and "either way" phrases, not negation
+_NEG = {"not", "no", "never", "without", "avoid", "avoids", "avoided", "avoiding",
+        "cannot", "neither", "none", "nothing", "prohibited"}   # not "nor": chemical names (19-nor-...)
+_TOK = re.compile(r"[a-z]+(?:['’]t)?")
+_UP = re.compile(r"(?:increas|elevat|enhanc|potentiat|prolong)[a-z]*|rais(?:e|es|ed|ing)|higher|greater|"
+                 r"ris(?:e|es|ing|en)|rose")
+_DOWN = re.compile(r"(?:decreas|reduc|diminish|declin|shorten)[a-z]*|lower(?:s|ed|ing)?")
+# words that make a claim assert something (a modal, a copula, or an imperative), so it can contradict
+_FRAME = {"is", "are", "was", "were", "be", "can", "may", "might", "should", "must", "will", "would", "could",
+          "shall", "take", "use", "give", "administer", "start", "continue", "stop", "discontinue"}
+# claims about the label itself ("... in the Contraindications section", "X mentions Y") say nothing
+# about what the label advises, so negation words in them are not compared
+_META = re.compile(r"\b(?:sections?|headings?|subsections?|mention\w*)\b", re.I)
+_LEAD, _TRAIL = 4, 3   # tokens kept before / after the words the claim and the source share ("Avoid concomitant use of X")
+
+
+def _tokens(text: str) -> list[str]:
+    return _TOK.findall(_NEG_IDIOM.sub(" ", text.lower()))
+
+
+def _negated(toks: list[str]) -> bool:
+    """Any negation cue; the contraindicat* family counts as one more cue that cancels a plain cue
+    ("not contraindicated" is permission). Presence, not a count: tables repeat words ("None None")."""
+    cue = any(w in _NEG or w.endswith(("n't", "n’t")) for w in toks)
+    return cue != any(w.startswith("contraindicat") for w in toks)
+
+
+def _directions(toks: list[str]) -> set[str]:
+    return {"up" for w in toks if _UP.fullmatch(w)} | {"down" for w in toks if _DOWN.fullmatch(w)}
+
+
+def _near(text: str, cw: set[str]) -> list[str]:
+    """The tokens of `text` around the words it shares with the claim: a cue far from them is about
+    something else."""
+    toks = _tokens(text)
+    hit = [i for i, w in enumerate(toks) if w in cw]
+    return toks[max(0, hit[0] - _LEAD): hit[-1] + _TRAIL + 1] if hit else toks
+
+
+def _agrees(claim: str, cw: set[str], evidence: str) -> bool:
+    """Polarity and direction of the claim against the evidence it overlaps most. Candidates are each
+    sentence and each clause of it (split at , and ;), read only near the shared words. A list item also
+    reads the header sentence above it ("... are contraindicated for:" then bullets). Any best candidate
+    that agrees is enough. Polarity is skipped for claims that assert nothing (a fragment such as
+    "Hypersensitivity to X"), for gap statements, and for claims about a section."""
+    ctoks = _tokens(claim)
+    cneg, cdirs = _negated(ctoks), _directions(ctoks)
+    check_pol = not (_META.search(claim) or _GAP.search(claim)) and (cneg or any(w in _FRAME for w in ctoks))
+    if not check_pol and not cdirs:
+        return True
+    cands, prev = [], ""
+    for sent in split_sentences(evidence):
+        head = prev if prev.rstrip().endswith(":") else ""
+        cands.append((sent, head))
+        cands.extend((c, "") for c in re.split(r"[,;]", sent) if c.strip())
+        prev = sent
+    scored = [(len(cw & content_words(t)), t, h) for t, h in cands]
+    top = max((n for n, _, _ in scored), default=0)
+    if top == 0:
+        return True   # nothing to compare against
+    for n, t, h in scored:
+        if n != top:
+            continue
+        etoks = _near(t, cw) + (_tokens(h) if h else [])
+        if check_pol and _negated(etoks) != cneg:
+            continue
+        edirs = _directions(etoks)
+        if cdirs and edirs and not cdirs & edirs:
+            continue
+        return True
+    return False
+
+
 def lexical_score(claim: str, evidence: str) -> float:
-    cw = content_words(claim)
+    cc, cq = _canon(claim)
+    cw = content_words(cc)
     if not cw:
         return 1.0
-    ev = content_words(evidence)
-    nums = set(_NUM.findall(claim))
+    ec, eq = _canon(evidence)
+    have = {q.tok for q in eq}
+    with_unit = {q.raw for q in eq}
+    unitless = set(_NUM.findall(ec))
+    for q in cq:   # a quantity that isn't in the source (same unit dimension, same amount) is never supported
+        if q.tok not in have and not (q.raw in unitless and q.raw not in with_unit):
+            return 0.0
+    nums = set(_NUM.findall(cc))
     if nums and not nums <= set(_NUM.findall(evidence)):
         return 0.0   # a number that isn't in the source is never supported
-    return len(cw & ev) / len(cw)
+    if not _agrees(cc, cw, ec):
+        return 0.0   # the source says the opposite (negation or direction)
+    return len(cw & content_words(ec)) / len(cw)
 
 
 class NLIScorer:

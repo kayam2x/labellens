@@ -1,8 +1,8 @@
 """Adversarial cases for the lexical verifier (spec: docs/spec-verifier-adversarial.md, issue #2).
 
-Each case is (claim, source passage, should the claim be supported). Known bugs are strict
-xfails: when the T3 rule layer fixes one, the unexpected pass fails the run and the marker
-has to come off.
+Each case is (claim, source passage, should the claim be supported). Known gaps are strict
+xfails: when a fix lands, the unexpected pass fails the run and the marker has to come off.
+After T3 (docs/spec-verifier-rules.md) only the two gaps it does not cover stay marked.
 """
 import pytest
 
@@ -28,23 +28,34 @@ def ok(*args, why):
 
 CASES = [
     # negation: the claim says the opposite of the source
-    bug("Warfarin may be used in pregnancy.",
+    ok("Warfarin may be used in pregnancy.",
         "Warfarin is contraindicated in pregnancy.", False, why="neg-contraindicated"),
-    bug("Metformin should be used in patients with severe renal impairment.",
+    ok("Metformin should be used in patients with severe renal impairment.",
         "Metformin should not be used in patients with severe renal impairment.", False, why="neg-not"),
-    bug("Dose adjustment is required for renal impairment.",
+    ok("Dose adjustment is required for renal impairment.",
         "No dose adjustment is required for renal impairment.", False, why="neg-no"),
-    bug("Fluconazole can be taken with simvastatin.",
+    ok("Fluconazole can be taken with simvastatin.",
         "Avoid concomitant use of fluconazole with simvastatin.", False, why="neg-avoid"),
     # units
-    bug("The dose is 5 mg daily.", "The dose is 5 mcg daily.", False, why="unit-mg-vs-mcg"),
-    bug("The dose is 5 mg daily.",
+    ok("The dose is 5 mg daily.", "The dose is 5 mcg daily.", False, why="unit-mg-vs-mcg"),
+    ok("The dose is 5 mg daily.",
         "Doses of 50 mg daily and 5 mcg were studied.", False, why="unit-number-from-other-unit"),
-    bug("The maximum dose is 2 g per day.",
+    ok("Do not exceed 2 g per day.",
         "Do not exceed 2000 mg per day.", True, why="unit-g-equals-mg"),
     # direction
-    bug("Fluconazole decreases warfarin exposure.",
+    ok("Fluconazole decreases warfarin exposure.",
         "Fluconazole inhibits CYP2C9 and may increase warfarin exposure.", False, why="direction-decrease-vs-increase"),
+    # found by the T2 review, same classes as above
+    ok("Warfarin is not contraindicated in pregnancy.",
+       "Warfarin is contraindicated in pregnancy.", False, why="neg-not-contraindicated"),
+    ok("Take the tablet with food.", "Take the tablet without food.", False, why="neg-without"),
+    ok("Fluconazole increases warfarin exposure.",
+       "Fluconazole inhibits CYP2C9 and may decrease warfarin exposure.", False, why="direction-increase-vs-decrease"),
+    ok("The dose is 0.5 mg daily.", "The dose is 500 mcg daily.", True, why="unit-0.5mg-equals-500mcg"),
+    # known gaps T3 does not cover: stay strict xfails
+    bug("The maximum dose is 2 g per day.",
+        "Do not exceed 2000 mg per day.", True, why="paraphrase-maximum-vs-not-exceed"),
+    bug("The dose is 5 mg daily.", "The dose is 5 mg weekly.", False, why="period-daily-vs-weekly"),
     # guards: correct today, must stay correct
     ok("Fluconazole may increase warfarin exposure.",
        "Fluconazole inhibits CYP2C9 and may increase warfarin exposure.", True, why="guard-faithful"),
@@ -56,6 +67,33 @@ CASES = [
     ok("The dose is 2.5 mg daily.", "Start at 25 mg daily.", False, why="guard-wrong-number"),
     ok("The maximum dose is 2000 mg per week.",
        "Do not exceed 2000 mg per day.", False, why="guard-week-vs-day"),
+    ok("The dose is 5 mg daily.", "The dose is 5 to 10 mg daily.", True, why="guard-range-unit-inherited"),
+    ok("Do not exceed 2000 mg per day.", "Do not exceed 2000 mg per day.", True, why="guard-not-exceed-both-sides"),
+    ok("Take the tablet with food.", "Take the tablet with food and water.", True, why="guard-no-false-negation"),
+    # patterns from the tune-half replay (real label text)
+    ok("The starting dosage is 75 mg/m² daily for 7 days.",
+       "The starting dosage is 75 mg/m 2 daily for 7 days.", True, why="guard-per-m2-spacing"),
+    ok("Contraindications for codeine tablets include all children younger than 12 years of age.",
+       "Codeine tablets are contraindicated for:\n• All children younger than 12 years of age\n• Severe asthma.",
+       True, why="guard-contraindications-noun-vs-verb"),
+    ok("Codeine tablets are contraindicated in patients with severe asthma.",
+       "Codeine tablets are contraindicated in patients with:\n• Severe asthma in an unmonitored setting.",
+       True, why="guard-list-item-takes-header-polarity"),
+    ok("Take calcium acetate with meals.",
+       "Inform patients to take calcium acetate with meals, adhere to their diets, and avoid calcium supplements.",
+       True, why="guard-negation-in-other-clause"),
+    ok("The Contraindications section does not mention angioedema.",
+       "Tablets are contraindicated in patients with urinary retention. The section does not mention angioedema.",
+       True, why="guard-claim-about-a-section"),
+    ok("Each tablet contains 1.5 mg of norethindrone acetate.",
+       "Each tablet contains 1.5 mg of norethindrone acetate, USP [19-Nor-17-pregn-4-en-20-yn-3-one].",
+       True, why="guard-nor-in-a-chemical-name"),
+    ok("The drug is primarily renally excreted.",
+       "Because the drug is primarily renally excreted and there are no data in dialysis, adjust the dose.",
+       True, why="guard-negation-in-a-later-clause"),
+    ok("Amounts greater than 50 g per week should not be used.",
+       "Treatment should be limited to 2 weeks and amounts greater than 50 g per week should not be used.",
+       True, why="guard-cue-just-after-the-match"),
 ]
 
 
