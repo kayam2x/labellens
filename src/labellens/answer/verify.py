@@ -232,7 +232,9 @@ def _unit_table() -> dict[str, tuple[str, float]]:
 _UNITS = _unit_table()
 _NUMTXT = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 _UNIT_ALT = "|".join(re.escape(u) for u in sorted(_UNITS, key=len, reverse=True))
-_QTY = re.compile(rf"(?<![\w.])({_NUMTXT})(?:\s*({_UNIT_ALT})(?![a-zµμ])(?:/([a-zµμ][a-z0-9µμ]*))?)?", re.I)
+_PER = r"(?:/\s*(?:1\s*)?|\s+per\s+(?:1\s*)?)"   # "mg/kg", "mg/1 mL", "mg per kg"
+_QTY = re.compile(rf"(?<![\w.])({_NUMTXT})(?:[\s-]*({_UNIT_ALT})(?![a-zµμ])(?:{_PER}([a-zµμ][a-z0-9µμ]*))?)?", re.I)
+_PER_WORDS = {"kg", "m2", "ml", "l", "dl", "min", "hour", "hr", "h", "day", "d"}   # "per" counts only before these
 _RANGE_GAP = re.compile(r"\s*(?:to|-|–|—|or|and)\s*", re.I)
 _DIGIT_LETTERS = str.maketrans("0123456789.-", "abcdefghijpn")
 
@@ -252,6 +254,9 @@ def _canon(text: str) -> tuple[str, list[_Q]]:
     units = [m.group(2) and m.group(2).lower() for m in ms]
     dens = [m.group(3) and m.group(3).lower() for m in ms]
     dens = [None if d in ("day", "d") else d for d in dens]   # "14 mg once daily" is "14 mg/day"
+    for i, m in enumerate(ms):   # "per" only before a known denominator: "5 mg per dose" is just 5 mg
+        if dens[i] and " per " in m.group(0).lower() and dens[i] not in _PER_WORDS:
+            dens[i] = None
     for i in range(len(ms) - 2, -1, -1):   # "5 to 10 mg": the 5 takes the unit of the 10
         if units[i] is None and units[i + 1] and _RANGE_GAP.fullmatch(text[ms[i].end():ms[i + 1].start()]):
             units[i], dens[i] = units[i + 1], dens[i + 1]
@@ -273,7 +278,7 @@ def _canon(text: str) -> tuple[str, list[_Q]]:
 
 
 _NEG_IDIOM = re.compile(r"\b(?:not\s+(?:to\s+)?exceed|(?:no|not)\s+more\s+than|with\s+or\s+without|"
-                        r"whether\s+or\s+not|or\s+not)\b")   # limits and "either way" phrases, not negation
+                        r"whether\s+or\s+not|or\s+not|not\s+only)\b")   # limits and "either way" phrases, not negation
 _NEG = {"not", "no", "never", "without", "avoid", "avoids", "avoided", "avoiding",
         "cannot", "neither", "none", "nothing", "prohibited"}   # not "nor": chemical names (19-nor-...)
 _TOK = re.compile(r"[a-z]+(?:['’]t)?")
@@ -289,15 +294,19 @@ _META = re.compile(r"\b(?:sections?|headings?|subsections?|mention\w*)\b", re.I)
 _LEAD, _TRAIL = 4, 3   # tokens kept before / after the words the claim and the source share ("Avoid concomitant use of X")
 
 
+_UNKNOWN = re.compile(r"\b(?:(?:it\s+is\s+)?not\s+(?:known|established|clear)|unknown)\s+(?:whether|if)\b")
+
+
 def _tokens(text: str) -> list[str]:
-    return _TOK.findall(_NEG_IDIOM.sub(" ", text.lower()))
+    """"It is not known whether X" becomes "not X": the cue then sits next to X."""
+    return _TOK.findall(_NEG_IDIOM.sub(" ", _UNKNOWN.sub(" not ", text.lower())))
 
 
-def _negated(toks: list[str]) -> bool:
+def _negated(toks: list[str], contra: bool = True) -> bool:
     """Any negation cue; the contraindicat* family counts as one more cue that cancels a plain cue
     ("not contraindicated" is permission). Presence, not a count: tables repeat words ("None None")."""
     cue = any(w in _NEG or w.endswith(("n't", "n’t")) for w in toks)
-    return cue != any(w.startswith("contraindicat") for w in toks)
+    return cue != (contra and any(w.startswith("contraindicat") for w in toks))
 
 
 def _directions(toks: list[str]) -> set[str]:
@@ -316,13 +325,14 @@ def _agrees(claim: str, cw: set[str], evidence: str) -> bool:
     """Polarity and direction of the claim against the evidence it overlaps most. Candidates are each
     sentence and each clause of it (split at , and ;), read only near the shared words. A list item also
     reads the header sentence above it ("... are contraindicated for:" then bullets). Any best candidate
-    that agrees is enough. Polarity is skipped for claims that assert nothing (a fragment such as
-    "Hypersensitivity to X"), for gap statements, and for claims about a section."""
+    that agrees is enough. Polarity is skipped for gap statements and for claims about a section; for a
+    fragment that asserts nothing the contraindicat* family is not compared (only plain cues are)."""
     ctoks = _tokens(claim)
-    cneg, cdirs = _negated(ctoks), _directions(ctoks)
-    check_pol = not (_META.search(claim) or _GAP.search(claim)) and (cneg or any(w in _FRAME for w in ctoks))
-    if not check_pol and not cdirs:
-        return True
+    # a fragment under a Contraindications heading ("Hypersensitivity to X") need not say "contraindicated":
+    # for claims with no modal, copula, imperative or contraindicat* word, only plain cues are compared
+    contra = any(w in _FRAME or w.startswith("contraindicat") for w in ctoks)
+    cneg, cdirs = _negated(ctoks, contra), _directions(ctoks)
+    check_pol = not (_META.search(claim) or _GAP.search(claim))
     cands, prev = [], ""
     for sent in split_sentences(evidence):
         head = prev if prev.rstrip().endswith(":") else ""
@@ -337,7 +347,7 @@ def _agrees(claim: str, cw: set[str], evidence: str) -> bool:
         if n != top:
             continue
         etoks = _near(t, cw) + (_tokens(h) if h else [])
-        if check_pol and _negated(etoks) != cneg:
+        if check_pol and _negated(etoks, contra) != cneg:
             continue
         edirs = _directions(etoks)
         if cdirs and edirs and not cdirs & edirs:

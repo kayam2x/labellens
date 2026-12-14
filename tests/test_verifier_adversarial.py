@@ -56,6 +56,11 @@ CASES = [
     bug("The maximum dose is 2 g per day.",
         "Do not exceed 2000 mg per day.", True, why="paraphrase-maximum-vs-not-exceed"),
     bug("The dose is 5 mg daily.", "The dose is 5 mg weekly.", False, why="period-daily-vs-weekly"),
+    # found by the T3 review
+    ok("Drug X causes dizziness.", "Drug X never causes dizziness.", False, why="neg-never-plain-verb"),
+    ok("Chew the tablets.", "Do not chew the tablets.", False, why="neg-imperative"),
+    ok("Drug X is excreted in human milk.",
+       "It is not known whether Drug X is excreted in human milk.", False, why="neg-not-known-whether"),
     # guards: correct today, must stay correct
     ok("Fluconazole may increase warfarin exposure.",
        "Fluconazole inhibits CYP2C9 and may increase warfarin exposure.", True, why="guard-faithful"),
@@ -94,6 +99,11 @@ CASES = [
     ok("Amounts greater than 50 g per week should not be used.",
        "Treatment should be limited to 2 weeks and amounts greater than 50 g per week should not be used.",
        True, why="guard-cue-just-after-the-match"),
+    ok("Give 10 mg per kg.", "Give 10 mg/kg.", True, why="guard-per-kg-equals-slash-kg"),
+    ok("The concentration is 50 mg/mL.", "The concentration is 50 mg/1 mL.", True, why="guard-mg-per-1-ml"),
+    ok("Each 5 mg tablet.", "Each 5-mg tablet.", True, why="guard-hyphenated-unit"),
+    ok("The drug is effective.", "The drug is not only effective but also safe.", True, why="guard-not-only"),
+    ok("Give 10 mg per kg.", "Give 10 mg.", False, why="unit-per-kg-vs-absolute"),
 ]
 
 
