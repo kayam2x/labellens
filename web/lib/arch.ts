@@ -112,7 +112,7 @@ export const STAGES: Stage[] = [
       "Scores each sentence against its cited chunk, and rejects a sentence that names a drug the cited chunk does not belong to.",
       "Only sentences that pass reach the user, and each citation points to the exact span that supports it.",
     ],
-    code: { file: "src/labellens/answer/verify.py", line: 421, symbol: "def verify" },
+    code: { file: "src/labellens/answer/verify.py", line: 418, symbol: "def verify" },
   },
   {
     id: "abstain", label: "Abstain gate", col: 5, row: 1,

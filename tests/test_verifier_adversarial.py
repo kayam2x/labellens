@@ -104,6 +104,8 @@ CASES = [
     ok("Each 5 mg tablet.", "Each 5-mg tablet.", True, why="guard-hyphenated-unit"),
     ok("The drug is effective.", "The drug is not only effective but also safe.", True, why="guard-not-only"),
     ok("Give 10 mg per kg.", "Give 10 mg.", False, why="unit-per-kg-vs-absolute"),
+    ok("Take 5 mg per tablet.", "Each tablet contains 5 mg of the active ingredient.", True, why="guard-per-tablet-keeps-the-noun"),
+    ok("Give 2 mg per dose.", "The dose is 2 mg.", True, why="guard-per-dose-keeps-the-noun"),
 ]
 
 

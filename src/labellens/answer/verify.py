@@ -232,9 +232,9 @@ def _unit_table() -> dict[str, tuple[str, float]]:
 _UNITS = _unit_table()
 _NUMTXT = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
 _UNIT_ALT = "|".join(re.escape(u) for u in sorted(_UNITS, key=len, reverse=True))
-_PER = r"(?:/\s*(?:1\s*)?|\s+per\s+(?:1\s*)?)"   # "mg/kg", "mg/1 mL", "mg per kg"
+_PER_WORDS = r"(?:kg|m2|ml|l|dl|min|hour|hr|h|day|d)\b"   # "per" counts only before these
+_PER = rf"(?:/\s*(?:1\s*)?|\s+per\s+(?:1\s*)?(?={_PER_WORDS}))"   # "mg/kg", "mg/1 mL", "mg per kg"
 _QTY = re.compile(rf"(?<![\w.])({_NUMTXT})(?:[\s-]*({_UNIT_ALT})(?![a-zµμ])(?:{_PER}([a-zµμ][a-z0-9µμ]*))?)?", re.I)
-_PER_WORDS = {"kg", "m2", "ml", "l", "dl", "min", "hour", "hr", "h", "day", "d"}   # "per" counts only before these
 _RANGE_GAP = re.compile(r"\s*(?:to|-|–|—|or|and)\s*", re.I)
 _DIGIT_LETTERS = str.maketrans("0123456789.-", "abcdefghijpn")
 
@@ -254,9 +254,6 @@ def _canon(text: str) -> tuple[str, list[_Q]]:
     units = [m.group(2) and m.group(2).lower() for m in ms]
     dens = [m.group(3) and m.group(3).lower() for m in ms]
     dens = [None if d in ("day", "d") else d for d in dens]   # "14 mg once daily" is "14 mg/day"
-    for i, m in enumerate(ms):   # "per" only before a known denominator: "5 mg per dose" is just 5 mg
-        if dens[i] and " per " in m.group(0).lower() and dens[i] not in _PER_WORDS:
-            dens[i] = None
     for i in range(len(ms) - 2, -1, -1):   # "5 to 10 mg": the 5 takes the unit of the 10
         if units[i] is None and units[i + 1] and _RANGE_GAP.fullmatch(text[ms[i].end():ms[i + 1].start()]):
             units[i], dens[i] = units[i + 1], dens[i + 1]

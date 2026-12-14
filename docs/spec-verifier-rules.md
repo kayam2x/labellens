@@ -15,7 +15,7 @@ unit of the next number.
   - volume: L, dL, mL, µL (also uL, μL), and the spelled-out words (liter, litre, milliliter, ...)
   - other units (iu, unit, meq, mmol, mmhg, %, percent) form their own dimension, factor 1
 - A claim quantity is supported only if the evidence has a quantity in the same dimension and the same base
-  value (compared to 6 significant digits, not a float tolerance), and the same denominator. "per kg", "/kg" and "/1 kg" are the same; "per" counts only before kg, m2, mL, L, dL, min, hour. A /day denominator is dropped ("14 mg once daily" =
+  value (compared to 6 significant digits, not a float tolerance), and the same denominator. "per kg", "/kg" and "/1 kg" are the same; "per" counts only before kg, m2, mL, L, dL, min, hour, day (so "5 mg per tablet" keeps the word tablet). A /day denominator is dropped ("14 mg once daily" =
   "14 mg/day"); "m²", "m2" and "m 2" are the same. So 2 g = 2000 mg passes; 5 mg vs 5 mcg, 5 mg vs 5 mL, 5 mg vs 50 mg all fail.
 - Leniency, one case: if the evidence has the same number with no unit at all, and that number never appears
   with a different unit, it counts as a match.
