@@ -332,3 +332,154 @@ def test_template_validates_by_default_and_fails_release(refs):
     assert rep.errors == []
     assert sum(w.code == "placeholder" for w in rep.warnings) == 10
     assert V.validate_file(TEMPLATE, refs, strict_counts=True).errors
+
+
+# ---- golden.jsonl + the 200 frozen answerable test ids --------------------------------------------
+
+def test_golden_and_frozen_references_are_pinned(refs):
+    golden = [json.loads(l) for l in (ROOT / "evals" / "golden.jsonl").read_text().splitlines() if l.strip()]
+    assert set(refs.golden) == {r["id"] for r in golden} and len(refs.golden) == 300
+    assert hashlib.sha256("\n".join(sorted(refs.golden)).encode()).hexdigest() == V.GOLDEN_IDS_SHA256
+    assert len(refs.frozen_test) == 200 and refs.frozen_test <= set(refs.golden)
+    # sha256 recorded in feat/arch:docs/handoff/tune-plan.md ("Frozen test ids (answerable, 200)")
+    digest = hashlib.sha256("\n".join(sorted(refs.frozen_test)).encode()).hexdigest()
+    assert digest == "6304eac74781d3234c161f2a0d7ea51714f4f586c193af66b8e85a876fb94da0"
+    assert digest == V.FROZEN_TEST_IDS_SHA256
+
+
+def test_changed_golden_or_frozen_list_is_refused(tmp_path):
+    g = tmp_path / "golden.jsonl"
+    g.write_text(json.dumps({"id": "g1-0001", "question": "x"}) + "\n")
+    with pytest.raises(V.ReferenceError):
+        V.load_references(golden_path=g)
+    f = tmp_path / "frozen.txt"
+    f.write_text("g1-0001\n")
+    with pytest.raises(V.ReferenceError):
+        V.load_references(frozen_path=f)
+
+
+@pytest.fixture
+def golden_refs():
+    return V.References(heldout={}, g5_frozen={},
+                        golden={"g2-9001": "Does Quillavex interact with grapefruit juice?",
+                                "g2-9002": "What is the storage temperature of Zorbex tablets?"},
+                        frozen_test=frozenset({"g2-9001"}))
+
+
+def test_leak_against_golden_text_and_id(golden_refs):
+    rep = check([good(1, question="does quillavex interact with GRAPEFRUIT juice")], golden_refs)
+    assert "leak-golden-text" in codes(rep)
+    assert "frozen" in rep.errors[0].message          # g2-9001 is one of the 200 frozen test ids
+    rep = check([good(2, question="does quillavex interact with grapefruit juice", id="v2-0002"),
+                 good(3, id="g2-9002")], golden_refs)
+    assert "leak-golden-id" in codes(rep)
+    rep = check([good(4, question="What is the storage temperature of Zorbex tablets?")], golden_refs)
+    assert "leak-golden-text" in codes(rep) and "frozen" not in rep.errors[0].message
+
+
+def test_golden_near_duplicate_is_a_warning():
+    long_q = "what is the maximum recommended daily dose of zorbex for an adult patient with normal kidney function"
+    refs = V.References(heldout={}, g5_frozen={}, golden={"g1-9009": long_q})
+    rep = check([good(1, question=long_q + " today")], refs)
+    assert rep.errors == [] and any(w.code == "near-duplicate-golden" for w in rep.warnings)
+
+
+def test_heldout_match_is_not_double_reported(small_refs):
+    refs = V.References(heldout=small_refs.heldout, g5_frozen={}, golden=dict(small_refs.heldout))
+    rep = check([good(1, question="What is the maximum daily dose of Zorbex?")], refs)
+    assert codes(rep) == ["leak-heldout-text"]
+
+
+def test_template_and_new_rows_do_not_hit_golden(refs):
+    assert check([good(1)], refs).errors == []
+
+
+# ---- --db: gold_source exists and gold_span is verbatim --------------------------------------------
+
+import sqlite3
+
+from labellens.ingest.store import SCHEMA
+
+SPAN_TEXT = "Do not exceed 40 mg per day.\nTake with  food."
+
+
+@pytest.fixture
+def db(tmp_path):
+    p = tmp_path / "labels.db"
+    con = sqlite3.connect(p)
+    con.executescript(SCHEMA)
+    con.execute("insert into labels(set_id, version, hash) values (?, '2', 'h2'), (?, '1', 'h1')", (SET_ID, SET_ID))
+    con.execute("insert into sections(id, set_id, version, loinc_code, title, text) values (?,?,?,?,?,?)",
+                (f"{SET_ID}:2:34070-3", SET_ID, "2", "34070-3", "t", SPAN_TEXT))
+    con.execute("insert into sections(id, set_id, version, loinc_code, title, text) values (?,?,?,?,?,?)",
+                (f"{SET_ID}:1:34070-3", SET_ID, "1", "34070-3", "t", "Old text only in version one."))
+    con.commit()
+    con.close()
+    return p
+
+
+def test_db_accepts_verbatim_span_ignoring_whitespace_runs(small_refs, db):
+    row = good(1, gold_span="Do not exceed 40 mg per day. Take with food.")
+    assert check([row], small_refs, db=db).errors == []
+
+
+def test_db_span_may_come_from_any_version(small_refs, db):
+    assert check([good(1, gold_span="Old text only in version one.")], small_refs, db=db).errors == []
+
+
+def test_db_rejects_typo_and_points_at_it(small_refs, db):
+    rep = check([good(1, gold_span="Do not exceed 40 mg per week.")], small_refs, db=db)
+    assert codes(rep) == ["gold-span-not-found"]
+    assert "first 24 of 29 chars match" in rep.errors[0].message and "per week" in rep.errors[0].message
+
+
+def test_db_span_is_case_sensitive_but_hints(small_refs, db):
+    rep = check([good(1, gold_span="do not exceed 40 mg per day.")], small_refs, db=db)
+    assert codes(rep) == ["gold-span-not-found"] and "case" in rep.errors[0].message
+
+
+def test_db_unknown_source(small_refs, db):
+    other = "11111111-2222-3333-4444-555555555555:34070-3"
+    assert codes(check([good(1, gold_source=other)], small_refs, db=db)) == ["gold-source-missing"]
+    wrong_section = f"{SET_ID}:34068-7"
+    assert codes(check([good(2, gold_source=wrong_section)], small_refs, db=db)) == ["gold-source-missing"]
+
+
+def test_db_skips_placeholders_unanswerable_and_malformed(small_refs, db):
+    rows = [placeholder(1), unanswerable(2), good(3, gold_source="bad")]
+    assert "gold-source-missing" not in codes(check(rows, small_refs, db=db))
+    assert "gold-span-not-found" not in codes(check(rows, small_refs, db=db))
+
+
+def test_db_is_off_by_default(small_refs):
+    assert check([good(1, gold_span="anything at all")], small_refs).errors == []
+
+
+def test_missing_db_is_an_error_not_a_skip(tmp_path, small_refs):
+    assert "no-db" in codes(check([good(1)], small_refs, db=tmp_path / "nope.db"))
+
+
+def test_db_is_opened_read_only(small_refs, db):
+    before = db.read_bytes()
+    check([good(1)], small_refs, db=db)
+    assert db.read_bytes() == before
+
+
+def test_cli_db_flag(tmp_path, db, capsys):
+    p = write(tmp_path / "v2.jsonl", [good(1, gold_span="Do not exceed 40 mg per week.")])
+    assert V.main([str(p)]) == 0
+    assert V.main([str(p), "--db", str(db)]) == 1
+    assert "gold-span-not-found" in capsys.readouterr().out
+
+
+REAL_DB = Path(__import__("os").getenv("LABELLENS_DB", str(ROOT / "data" / "labellens.db")))
+
+
+@pytest.mark.skipif(not REAL_DB.exists(), reason="data/labellens.db not present (gitignored)")
+def test_real_db_round_trip(small_refs):
+    con = sqlite3.connect(f"file:{REAL_DB}?mode=ro", uri=True)
+    set_id, loinc, text = con.execute("select set_id, loinc_code, text from sections where length(text) > 200 limit 1").fetchone()
+    con.close()
+    span = " ".join(text.split())[20:120]
+    assert check([good(1, gold_source=f"{set_id}:{loinc}", gold_span=span)], small_refs, db=REAL_DB).errors == []
+    assert check([good(1, gold_source=f"{set_id}:{loinc}", gold_span=span + "ZZZ")], small_refs, db=REAL_DB).errors

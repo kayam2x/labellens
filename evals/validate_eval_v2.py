@@ -2,6 +2,7 @@
 
     python -m evals.validate_eval_v2 evals/eval_set_v2.jsonl                  # per-row checks (partial drafts OK)
     python -m evals.validate_eval_v2 evals/eval_set_v2.jsonl --strict-counts  # release gate: counts, split, no TODOs
+    python -m evals.validate_eval_v2 evals/eval_set_v2.jsonl --db data/labellens.db  # also check gold_source and gold_span against the labels
 
 Reads files only. No models, no network, never writes. Exit 0 = no errors, 1 = errors, 2 = a frozen
 reference file no longer matches its recorded hash (stop and tell the owner).
@@ -13,6 +14,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import sqlite3
 import sys
 import unicodedata
 from dataclasses import dataclass, field
@@ -23,12 +25,20 @@ from . import tune as T
 ROOT = Path(__file__).resolve().parent
 DEFAULT_SET = ROOT / "eval_set_v2.jsonl"
 G5_NEW = ROOT / "golden_g5_new.jsonl"
+GOLDEN = ROOT / "golden.jsonl"
+FROZEN_TEST = ROOT / "frozen_answerable_test_ids_v1.txt"
 
 # Pinned references. A change to either source file means the "never seen" guarantee is gone.
 # The G5 hash is the one frozen in feat/arch:docs/handoff/tune-plan.md ("New G5 ids").
 FROZEN_G5_IDS_SHA256 = "a209ef6811b38e5ce53b8dd121205f43f50286e9cda1f4ae6212bfe5899ead82"
 # Test half of evals/answers_raw.jsonl under evals.tune.split (sha1-of-id, stratified by category).
 HELDOUT_IDS_SHA256 = "f1663e0bd07471927d258cf36f77d3badc5f1edee516ef018d5f0f88cafe72e7"
+
+# All 300 ids in evals/golden.jsonl.
+GOLDEN_IDS_SHA256 = "264809652ac9ebc44678b0291b19d42d3637a90fcf0fc007a5b0fcf0abc24e66"
+# The 200 frozen answerable test ids, copied from feat/arch:docs/handoff/tune-plan.md
+# ("Frozen test ids (answerable, 200)"); the sha256 is the one recorded there.
+FROZEN_TEST_IDS_SHA256 = "6304eac74781d3234c161f2a0d7ea51714f4f586c193af66b8e85a876fb94da0"
 
 REQUIRED_FIELDS = ("id", "question", "answerable", "drug", "gold_source", "gold_span", "split", "author", "date")
 OPTIONAL_FIELDS = ("expected_challenge",)
@@ -76,15 +86,20 @@ class Report:
 class References:
     heldout: dict[str, str]     # id -> question, the existing 50-question held-out split
     g5_frozen: dict[str, str]   # id -> question, the 60 frozen new-G5 test questions
+    golden: dict[str, str] = field(default_factory=dict)       # id -> question, all of evals/golden.jsonl
+    frozen_test: frozenset = frozenset()                       # the 200 frozen answerable test ids (subset of golden)
 
 
 def _digest(ids) -> str:
     return hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()
 
 
-def load_references(raw_path: Path | None = None, g5_path: Path | None = None) -> References:
+def load_references(raw_path: Path | None = None, g5_path: Path | None = None,
+                    golden_path: Path | None = None, frozen_path: Path | None = None) -> References:
     raw_path = Path(raw_path or T.RAW)
     g5_path = Path(g5_path or G5_NEW)
+    golden_path = Path(golden_path or GOLDEN)
+    frozen_path = Path(frozen_path or FROZEN_TEST)
     rows = T.read_rows(raw_path)
     _, test = T.split(rows)
     heldout = {r["id"]: r["question"] for r in test}
@@ -99,7 +114,73 @@ def load_references(raw_path: Path | None = None, g5_path: Path | None = None) -
     if _digest(g5) != FROZEN_G5_IDS_SHA256:
         raise ReferenceError(f"new-G5 ids from {g5_path} do not match the frozen hash "
                              f"({len(g5)} ids); the 60 frozen test ids changed")
-    return References(heldout=heldout, g5_frozen=g5)
+    golden = {}
+    for line in golden_path.read_text().splitlines():
+        if line.strip():
+            d = json.loads(line)
+            golden[d["id"]] = d["question"]
+    if _digest(golden) != GOLDEN_IDS_SHA256:
+        raise ReferenceError(f"golden ids from {golden_path} do not match the pinned hash ({len(golden)} ids)")
+    frozen = [l.strip() for l in frozen_path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+    if _digest(frozen) != FROZEN_TEST_IDS_SHA256 or not set(frozen) <= set(golden):
+        raise ReferenceError(f"frozen answerable test ids from {frozen_path} do not match the pinned hash "
+                             f"({len(frozen)} ids) or are not all in golden.jsonl")
+    return References(heldout=heldout, g5_frozen=g5, golden=golden, frozen_test=frozenset(frozen))
+
+
+def _ws(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _check_db(rows: list[dict], lines: list[int], db: Path, rep: "Report") -> None:
+    """gold_source exists in the label DB and gold_span appears in that section. Read-only. Spans are compared
+    after collapsing runs of whitespace (label text has line breaks and double spaces); case and punctuation
+    must match exactly. Any stored version of the label may supply the text."""
+    db = Path(db)
+    if not db.exists():
+        rep.errors.append(Issue("no-db", f"{db} does not exist"))
+        return
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        for row, ln in zip(rows, lines):
+            if _is_placeholder(row) or row.get("answerable") is not True:
+                continue
+            src, span = row.get("gold_source"), row.get("gold_span")
+            if not (isinstance(src, str) and SOURCE_RE.match(src) and _nonempty_str(span)):
+                continue
+            rid = row.get("id") if isinstance(row.get("id"), str) else None
+            set_id, loinc = src.split(":")
+            texts = [_ws(t or "") for (t,) in con.execute(
+                "select text from sections where set_id = ? and loinc_code = ?", (set_id, loinc))]
+            if not texts:
+                rep.errors.append(Issue("gold-source-missing", f"no section {src} in {db.name}", ln, rid))
+                continue
+            want = _ws(span)
+            if any(want in t for t in texts):
+                continue
+            best = max((_prefix_len(want, t) for t in texts), default=0)
+            ctx = want[max(0, best - 15): best + 15]
+            hint = ""
+            if any(want.lower() in t.lower() for t in texts):
+                hint = " It matches when case is ignored (case differs)."
+            rep.errors.append(Issue(
+                "gold-span-not-found",
+                f"gold_span is not verbatim in {src}: first {best} of {len(want)} chars match, "
+                f"then it differs near {ctx!r}.{hint}", ln, rid))
+    finally:
+        con.close()
+
+
+def _prefix_len(want: str, text: str) -> int:
+    """Longest prefix of `want` that occurs in `text` (the property is monotone, so bisect)."""
+    lo, hi = 0, len(want)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if want[:mid] in text:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
 
 
 def normalize(text: str) -> str:
@@ -173,7 +254,7 @@ def _check_schema(row: dict, add) -> None:
 
 
 def validate_rows(rows: list[dict], refs: References, strict_counts: bool = False,
-                  lines: list[int] | None = None) -> Report:
+                  lines: list[int] | None = None, db: Path | None = None) -> Report:
     rep = Report()
     lines = lines or list(range(1, len(rows) + 1))
     seen_ids: dict[str, int] = {}
@@ -182,6 +263,12 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
     g5_norm = {i: normalize(q) for i, q in refs.g5_frozen.items()}
     ho_by_text = {t: i for i, t in ho_norm.items()}
     g5_by_text = {t: i for i, t in g5_norm.items()}
+    gold_norm = {i: normalize(q) for i, q in refs.golden.items() if i not in refs.heldout}   # held-out is reported on its own
+    gold_by_text = {t: i for i, t in gold_norm.items()}
+    gold_ids = set(gold_norm)
+
+    def frozen(i):
+        return " (one of the 200 frozen answerable test ids)" if i in refs.frozen_test else ""
     placeholders = 0
 
     for row, ln in zip(rows, lines):
@@ -199,6 +286,8 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
                 add("leak-heldout-id", f"id {rid} is in the existing 50-question held-out split")
             if rid in refs.g5_frozen:
                 add("leak-g5-id", f"id {rid} is one of the 60 frozen G5 test ids")
+            if rid in gold_ids:
+                add("leak-golden-id", f"id {rid} is already in evals/golden.jsonl{frozen(rid)}")
 
         if _is_placeholder(row):
             placeholders += 1
@@ -231,6 +320,13 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
                 near = max(((_jaccard(n, t), i) for i, t in g5_norm.items()), default=(0.0, ""))
                 if near[0] >= NEAR_DUP_JACCARD:
                     add("near-duplicate-g5", f"token overlap {near[0]:.2f} with frozen G5 {near[1]}", sev="warning")
+            if n in gold_by_text:
+                gi = gold_by_text[n]
+                add("leak-golden-text", f"question matches golden.jsonl question {gi}{frozen(gi)}")
+            else:
+                near = max(((_jaccard(n, t), i) for i, t in gold_norm.items()), default=(0.0, ""))
+                if near[0] >= NEAR_DUP_JACCARD:
+                    add("near-duplicate-golden", f"token overlap {near[0]:.2f} with golden {near[1]}{frozen(near[1])}", sev="warning")
 
     real = [r for r in rows if not _is_placeholder(r)]
     stats = {"rows": len(rows), "placeholders": placeholders, "total": len(real),
@@ -242,6 +338,8 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
         stats[f"{s}_answerable"] = sum(r.get("answerable") is True for r in sub)
         stats[f"{s}_ids_sha256"] = _digest([r["id"] for r in sub if isinstance(r.get("id"), str)])
     rep.stats = stats
+    if db is not None:
+        _check_db(rows, lines, db, rep)
 
     if strict_counts:
         def fail(code, msg):
@@ -263,7 +361,7 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
     return rep
 
 
-def validate_file(path: Path, refs: References, strict_counts: bool = False) -> Report:
+def validate_file(path: Path, refs: References, strict_counts: bool = False, db: Path | None = None) -> Report:
     path = Path(path)
     if not path.exists():
         rep = Report()
@@ -283,7 +381,7 @@ def validate_file(path: Path, refs: References, strict_counts: bool = False) -> 
             continue
         rows.append(d)
         lines.append(ln)
-    rep = validate_rows(rows, refs, strict_counts=strict_counts, lines=lines)
+    rep = validate_rows(rows, refs, strict_counts=strict_counts, lines=lines, db=db)
     rep.errors = bad + rep.errors
     return rep
 
@@ -293,13 +391,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("path", nargs="?", default=str(DEFAULT_SET))
     ap.add_argument("--strict-counts", action="store_true",
                     help="release gate: >=150 total, >=60 answerable, split ratio, no placeholders")
+    ap.add_argument("--db", default=None, metavar="PATH",
+                    help="SQLite label DB (data/labellens.db): check gold_source exists and gold_span is verbatim. Off by default")
     a = ap.parse_args(argv)
     try:
         refs = load_references()
     except ReferenceError as e:
         print(f"REFERENCE CHANGED: {e}", file=sys.stderr)
         return 2
-    rep = validate_file(Path(a.path), refs, strict_counts=a.strict_counts)
+    rep = validate_file(Path(a.path), refs, strict_counts=a.strict_counts, db=a.db)
     for i in rep.errors:
         print(f"ERROR   {i}")
     for i in rep.warnings:
