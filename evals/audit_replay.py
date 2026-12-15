@@ -17,6 +17,8 @@ from .bootstrap import bootstrap_ci
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "audit_replay.json"
+PROVENANCE_NOTE = (
+    "g2-0107 and g5-0044, both in the test half, were viewed during T3 verifier debugging (branch feat/verifier-rules); that debugging led to the generic /day unit rule. Test-half provenance is therefore not fully blind for those two questions. These replay numbers come from stored rows and were not recomputed after that debugging.")
 CHOSEN = (None, 0.0, 0.5)    # chosen on the tune half in report_7b_v2.txt
 DEFAULTS = (None, 0.6, 0.5)  # deployed defaults
 N_RESAMPLES, SEED = 10_000, 20261209
@@ -55,7 +57,7 @@ def main():
     if tune.scope_gate() is None:
         raise SystemExit("scope gate unavailable (corpus DB missing): refusing to report gate-on numbers")
     out = {"source": "evals/answers_raw.jsonl", "llm": rows[0]["llm"], "embedder": rows[0]["embedder"],
-           "split": "test half", "n_questions": len(rows),
+           "split": "test half", "provenance_note": PROVENANCE_NOTE, "n_questions": len(rows),
            "thresholds_chosen": {"min_score": CHOSEN[0], "support": CHOSEN[1], "max_drop_rate": CHOSEN[2]},
            "thresholds_defaults": {"min_score": DEFAULTS[0], "support": DEFAULTS[1], "max_drop_rate": DEFAULTS[2]}}
     for name, thr in (("chosen", CHOSEN), ("defaults", DEFAULTS)):

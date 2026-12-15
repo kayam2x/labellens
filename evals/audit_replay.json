@@ -3,6 +3,7 @@
   "llm": "ollama:qwen2.5:7b-instruct",
   "embedder": "BAAI/bge-small-en-v1.5",
   "split": "test half",
+  "provenance_note": "g2-0107 and g5-0044, both in the test half, were viewed during T3 verifier debugging (branch feat/verifier-rules); that debugging led to the generic /day unit rule. Test-half provenance is therefore not fully blind for those two questions. These replay numbers come from stored rows and were not recomputed after that debugging.",
   "n_questions": 50,
   "thresholds_chosen": {
     "min_score": null,
