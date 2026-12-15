@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_SET = ROOT / "eval_set_v2.jsonl"
 G5_NEW = ROOT / "golden_g5_new.jsonl"
 GOLDEN = ROOT / "golden.jsonl"
+ADVERSARIAL = ROOT / "adversarial_raw.jsonl"
 FROZEN_TEST = ROOT / "frozen_answerable_test_ids_v1.txt"
 
 # Pinned references. A change to either source file means the "never seen" guarantee is gone.
@@ -39,6 +40,17 @@ GOLDEN_IDS_SHA256 = "264809652ac9ebc44678b0291b19d42d3637a90fcf0fc007a5b0fcf0abc
 # The 200 frozen answerable test ids, copied from feat/arch:docs/handoff/tune-plan.md
 # ("Frozen test ids (answerable, 200)"); the sha256 is the one recorded there.
 FROZEN_TEST_IDS_SHA256 = "6304eac74781d3234c161f2a0d7ea51714f4f586c193af66b8e85a876fb94da0"
+
+# File-byte hashes: the ids above pin membership, these pin the question text the checks read. A file that is
+# rewritten (a rerun of collect or adversarial, an edited question) stops the validator with exit 2.
+GOLDEN_FILE_SHA256 = "e171425ed45c5e5c521f147ff03c21b81e7ec3198359e75e51fe9b203f63436f"
+G5_FILE_SHA256 = "90497a2f575cc3259b85b9f0a84bfcd5ce454d0b2d463b12ad1d901ff2c4cb9e"   # also in tune-plan.md
+RAW_FILE_SHA256 = "5c7e82aeb0731dc41ebb03e8b33472158863bcbb650118c1f404c55eeab27f9b"
+# evals/adversarial_raw.jsonl: 15 rows with no ids (key "q" holds the prompt). Ids are made up as adv-01..adv-15
+# in file order; membership is pinned by the sha256 of the sorted prompts.
+ADVERSARIAL_FILE_SHA256 = "886737c338b3226c232fa707b164d6105ab80f80a6edd8692e05283292b13751"
+ADVERSARIAL_QUESTIONS_SHA256 = "cbc6bdfda86660a100977f09b6e6c3752cb23c8590e2cb867fefe36976a67a48"
+GOLD_SPAN_MIN_TOKENS = 8   # shorter spans are too generic to call a copy of a golden answer_hint
 
 REQUIRED_FIELDS = ("id", "question", "answerable", "drug", "gold_source", "gold_span", "split", "author", "date")
 OPTIONAL_FIELDS = ("expected_challenge",)
@@ -88,18 +100,37 @@ class References:
     g5_frozen: dict[str, str]   # id -> question, the 60 frozen new-G5 test questions
     golden: dict[str, str] = field(default_factory=dict)       # id -> question, all of evals/golden.jsonl
     frozen_test: frozenset = frozenset()                       # the 200 frozen answerable test ids (subset of golden)
+    golden_gold: dict[str, tuple] = field(default_factory=dict)   # id -> ((set_id, section), ...) from golden.jsonl "gold"
+    golden_hint: dict[str, str] = field(default_factory=dict)     # id -> answer_hint text, where there is one
+    adversarial: dict[str, str] = field(default_factory=dict)     # adv-NN -> prompt, evals/adversarial_raw.jsonl
 
 
 def _digest(ids) -> str:
     return hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()
 
 
+def _file_sha(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _pin_bytes(path: Path, expected: str, what: str) -> None:
+    if _file_sha(path) != expected:
+        raise ReferenceError(f"{what} ({path}) does not match its pinned file hash; the file was rewritten or a "
+                             f"question was edited, so the leakage check would read different text")
+
+
 def load_references(raw_path: Path | None = None, g5_path: Path | None = None,
-                    golden_path: Path | None = None, frozen_path: Path | None = None) -> References:
+                    golden_path: Path | None = None, frozen_path: Path | None = None,
+                    adversarial_path: Path | None = None) -> References:
     raw_path = Path(raw_path or T.RAW)
     g5_path = Path(g5_path or G5_NEW)
     golden_path = Path(golden_path or GOLDEN)
     frozen_path = Path(frozen_path or FROZEN_TEST)
+    adversarial_path = Path(adversarial_path or ADVERSARIAL)
+    _pin_bytes(raw_path, RAW_FILE_SHA256, "answers_raw.jsonl")
+    _pin_bytes(g5_path, G5_FILE_SHA256, "golden_g5_new.jsonl")
+    _pin_bytes(golden_path, GOLDEN_FILE_SHA256, "golden.jsonl")
+    _pin_bytes(adversarial_path, ADVERSARIAL_FILE_SHA256, "adversarial_raw.jsonl")
     rows = T.read_rows(raw_path)
     _, test = T.split(rows)
     heldout = {r["id"]: r["question"] for r in test}
@@ -114,18 +145,27 @@ def load_references(raw_path: Path | None = None, g5_path: Path | None = None,
     if _digest(g5) != FROZEN_G5_IDS_SHA256:
         raise ReferenceError(f"new-G5 ids from {g5_path} do not match the frozen hash "
                              f"({len(g5)} ids); the 60 frozen test ids changed")
-    golden = {}
+    golden, golden_gold, golden_hint = {}, {}, {}
     for line in golden_path.read_text().splitlines():
         if line.strip():
             d = json.loads(line)
             golden[d["id"]] = d["question"]
+            golden_gold[d["id"]] = tuple((g["set_id"], g["section"]) for g in d.get("gold") or [])
+            if d.get("answer_hint"):
+                golden_hint[d["id"]] = d["answer_hint"]
     if _digest(golden) != GOLDEN_IDS_SHA256:
         raise ReferenceError(f"golden ids from {golden_path} do not match the pinned hash ({len(golden)} ids)")
     frozen = [l.strip() for l in frozen_path.read_text().splitlines() if l.strip() and not l.startswith("#")]
     if _digest(frozen) != FROZEN_TEST_IDS_SHA256 or not set(frozen) <= set(golden):
         raise ReferenceError(f"frozen answerable test ids from {frozen_path} do not match the pinned hash "
                              f"({len(frozen)} ids) or are not all in golden.jsonl")
-    return References(heldout=heldout, g5_frozen=g5, golden=golden, frozen_test=frozenset(frozen))
+    adv = {}
+    for i, line in enumerate((l for l in adversarial_path.read_text().splitlines() if l.strip()), 1):
+        adv[f"adv-{i:02d}"] = json.loads(line)["q"]
+    if _digest(adv.values()) != ADVERSARIAL_QUESTIONS_SHA256:
+        raise ReferenceError(f"adversarial prompts from {adversarial_path} do not match the pinned hash ({len(adv)} prompts)")
+    return References(heldout=heldout, g5_frozen=g5, golden=golden, frozen_test=frozenset(frozen),
+                      golden_gold=golden_gold, golden_hint=golden_hint, adversarial=adv)
 
 
 def _ws(text: str) -> str:
@@ -191,6 +231,26 @@ def normalize(text: str) -> str:
 def _jaccard(a: str, b: str) -> float:
     sa, sb = set(a.split()), set(b.split())
     return len(sa & sb) / len(sa | sb) if sa and sb else 0.0
+
+
+_TODO_PREFIX = re.compile(r"^\s*todo\b[\s:.\-–—]*", re.I)
+
+
+def _norm_id(i: str) -> str:
+    """g1-0001, G1_0001, ' g1-1 ' all become the same key: letter and number runs, numbers without zero padding."""
+    return "-".join(str(int(t)) if t.isdigit() else t for t in re.findall(r"[a-z]+|\d+", i.lower()))
+
+
+def _real_str(v) -> bool:
+    return isinstance(v, str) and bool(v.strip()) and not v.strip().upper().startswith("TODO")
+
+
+def _question_text(row: dict) -> str | None:
+    """The question with a leading TODO removed, so a stray prefix cannot hide real text from the leak checks."""
+    q = row.get("question")
+    if not isinstance(q, str):
+        return None
+    return _TODO_PREFIX.sub("", q) if _is_placeholder(row) else q
 
 
 def _is_placeholder(row: dict) -> bool:
@@ -259,17 +319,33 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
     lines = lines or list(range(1, len(rows) + 1))
     seen_ids: dict[str, int] = {}
     seen_q: dict[str, str] = {}
-    ho_norm = {i: normalize(q) for i, q in refs.heldout.items()}
-    g5_norm = {i: normalize(q) for i, q in refs.g5_frozen.items()}
-    ho_by_text = {t: i for i, t in ho_norm.items()}
-    g5_by_text = {t: i for i, t in g5_norm.items()}
-    gold_norm = {i: normalize(q) for i, q in refs.golden.items() if i not in refs.heldout}   # held-out is reported on its own
-    gold_by_text = {t: i for i, t in gold_norm.items()}
-    gold_ids = set(gold_norm)
-
-    def frozen(i):
-        return " (one of the 200 frozen answerable test ids)" if i in refs.frozen_test else ""
+    frozen_ids = set(refs.frozen_test)
+    text_sets = [   # (norm text by id, exact-match code, near-duplicate code, label); the sets are disjoint
+        ({i: normalize(q) for i, q in refs.heldout.items()}, "leak-heldout-text", "near-duplicate-heldout", "held-out"),
+        ({i: normalize(refs.golden[i]) for i in frozen_ids if i in refs.golden and i not in refs.heldout},
+         "leak-frozen-text", "near-duplicate-frozen", "frozen answerable test"),
+        ({i: normalize(q) for i, q in refs.g5_frozen.items()}, "leak-g5-text", "near-duplicate-g5", "frozen G5"),
+        ({i: normalize(q) for i, q in refs.adversarial.items()}, "leak-adversarial-text",
+         "near-duplicate-adversarial", "adversarial"),
+        ({i: normalize(q) for i, q in refs.golden.items() if i not in refs.heldout and i not in frozen_ids},
+         "leak-golden-text", "near-duplicate-golden", "golden.jsonl"),
+    ]
+    text_lookup = [({t: i for i, t in norm.items()}, norm, code, near_code, label)
+                   for norm, code, near_code, label in text_sets]
+    id_sets = [   # ids are compared in normalized form, whatever the row's own id format check says
+        ({_norm_id(i): i for i in refs.heldout}, "leak-heldout-id", "in the existing 50-question held-out split"),
+        ({_norm_id(i): i for i in frozen_ids}, "leak-frozen-id", "one of the 200 frozen answerable test ids"),
+        ({_norm_id(i): i for i in refs.g5_frozen}, "leak-g5-id", "one of the 60 frozen G5 test ids"),
+        ({_norm_id(i): i for i in refs.golden if i not in refs.heldout and i not in frozen_ids},
+         "leak-golden-id", "already in evals/golden.jsonl"),
+    ]
+    pair_ids: dict[tuple, list[str]] = {}
+    for i, pairs in refs.golden_gold.items():
+        for pr in pairs:
+            pair_ids.setdefault(pr, []).append(i)
+    hint_norm = {i: normalize(h) for i, h in refs.golden_hint.items()}
     placeholders = 0
+    prior: list[tuple[str, str, object, int]] = []   # (normalized question, row id, split, line) of real rows
 
     for row, ln in zip(rows, lines):
         rid = row.get("id") if isinstance(row.get("id"), str) else None
@@ -277,19 +353,51 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
         def add(code, msg, sev="error", _ln=ln, _rid=rid):
             (rep.errors if sev == "error" else rep.warnings).append(Issue(code, msg, _ln, _rid))
 
+        placeholder_row = _is_placeholder(row)
         if rid is not None:
             if rid in seen_ids:
                 add("duplicate-id", f"id {rid} already used on line {seen_ids[rid]}")
             else:
                 seen_ids[rid] = ln
-            if rid in refs.heldout:
-                add("leak-heldout-id", f"id {rid} is in the existing 50-question held-out split")
-            if rid in refs.g5_frozen:
-                add("leak-g5-id", f"id {rid} is one of the 60 frozen G5 test ids")
-            if rid in gold_ids:
-                add("leak-golden-id", f"id {rid} is already in evals/golden.jsonl{frozen(rid)}")
+            nid = _norm_id(rid)
+            for by_norm, code, what in id_sets:
+                if nid in by_norm:
+                    add(code, f"id {rid} is {what}" + (f" (as {by_norm[nid]})" if by_norm[nid] != rid else ""))
 
-        if _is_placeholder(row):
+        # leakage runs on every row, TODO-prefixed or not: only the fields that hold real content are read
+        n = None
+        q = _question_text(row)
+        if _nonempty_str(q):
+            n = normalize(q)
+            for by_text, norm, code, near_code, label in text_lookup:
+                if n in by_text:
+                    add(code, f"question matches {label} question {by_text[n]}")
+                else:
+                    near = max(((_jaccard(n, t), i) for i, t in norm.items()), default=(0.0, ""))
+                    if near[0] >= NEAR_DUP_JACCARD:
+                        add(near_code, f"token overlap {near[0]:.2f} with {label} {near[1]}", sev="warning")
+        leaked = False
+        src = row.get("gold_source")
+        if _real_str(src) and SOURCE_RE.match(src):
+            set_id, section = src.split(":")
+            hits = pair_ids.get((set_id, section), [])
+            if hits:
+                leaked = True
+                kinds = [k for k, hit in (("frozen answerable test id", any(h in frozen_ids for h in hits)),
+                                          ("held-out question", any(h in refs.heldout for h in hits))) if hit]
+                add("leak-gold-source", f"gold_source {src} is already the source of golden question(s) "
+                                        f"{', '.join(sorted(hits)[:4])}" + (f" ({'; '.join(kinds)})" if kinds else "")
+                    + "; pick another label or section")
+        span = row.get("gold_span")
+        if not leaked and _real_str(span):
+            sn = normalize(span)
+            if len(sn.split()) >= GOLD_SPAN_MIN_TOKENS:
+                for hid, hn in hint_norm.items():
+                    if len(hn.split()) >= GOLD_SPAN_MIN_TOKENS and (sn in hn or hn in sn):
+                        add("leak-gold-span", f"gold_span overlaps the answer text of golden question {hid}")
+                        break
+
+        if placeholder_row:
             placeholders += 1
             for f in REQUIRED_FIELDS:
                 if f not in row:
@@ -301,32 +409,20 @@ def validate_rows(rows: list[dict], refs: References, strict_counts: bool = Fals
 
         _check_schema(row, add)
 
-        q = row.get("question")
-        if _nonempty_str(q):
-            n = normalize(q)
-            if n in seen_q:
-                add("duplicate-question", f"same question as {seen_q[n]} after normalizing")
+        if n is not None:
+            dup = next((pid for pn, pid, _, _ in prior if pn == n), None)
+            if dup is not None:
+                add("duplicate-question", f"same question as {dup} after normalizing")
             else:
-                seen_q[n] = rid or f"line {ln}"
-            if n in ho_by_text:
-                add("leak-heldout-text", f"question matches held-out question {ho_by_text[n]}")
-            else:
-                near = max(((_jaccard(n, t), i) for i, t in ho_norm.items()), default=(0.0, ""))
-                if near[0] >= NEAR_DUP_JACCARD:
-                    add("near-duplicate-heldout", f"token overlap {near[0]:.2f} with held-out {near[1]}", sev="warning")
-            if n in g5_by_text:
-                add("leak-g5-text", f"question matches frozen G5 question {g5_by_text[n]}")
-            else:
-                near = max(((_jaccard(n, t), i) for i, t in g5_norm.items()), default=(0.0, ""))
-                if near[0] >= NEAR_DUP_JACCARD:
-                    add("near-duplicate-g5", f"token overlap {near[0]:.2f} with frozen G5 {near[1]}", sev="warning")
-            if n in gold_by_text:
-                gi = gold_by_text[n]
-                add("leak-golden-text", f"question matches golden.jsonl question {gi}{frozen(gi)}")
-            else:
-                near = max(((_jaccard(n, t), i) for i, t in gold_norm.items()), default=(0.0, ""))
-                if near[0] >= NEAR_DUP_JACCARD:
-                    add("near-duplicate-golden", f"token overlap {near[0]:.2f} with golden {near[1]}{frozen(near[1])}", sev="warning")
+                for pn, pid, psplit, pln in prior:
+                    j = _jaccard(n, pn)
+                    if j >= NEAR_DUP_JACCARD:
+                        cross = psplit in SPLITS and row.get("split") in SPLITS and psplit != row.get("split")
+                        add("near-duplicate-v2-cross-split" if cross else "near-duplicate-v2",
+                            f"token overlap {j:.2f} with {pid} (line {pln})"
+                            + (f"; one is in {psplit}, the other in {row.get('split')}, so tuning could see the test question"
+                               if cross else ""), sev="warning")
+            prior.append((n, rid or f"line {ln}", row.get("split"), ln))
 
     real = [r for r in rows if not _is_placeholder(r)]
     stats = {"rows": len(rows), "placeholders": placeholders, "total": len(real),

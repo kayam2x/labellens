@@ -1,6 +1,7 @@
 """Citation-quality metric (docs/spec-eval-set-v2.md). Synthetic fixtures only: no models, no labels, no network."""
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -103,9 +104,31 @@ def test_human_labels_override_auto_per_label():
                                                "unit_mismatch": "human"}}
 
 
-def test_uncited_sentences_are_not_scored():
+def test_uncited_sentences_are_counted_not_silently_dropped():
     rec = {"id": "q1", "sentences": [sent("The maximum dose is 40 mg per day."), {"sentence": "No cite.", "evidence": ""}]}
-    assert len(C.score_record(rec)["sentences"]) == 1
+    out = C.score_record(rec)
+    assert len(out["sentences"]) == 1            # only the cited one gets labels
+    assert out["n_uncited"] == 1 and out["n_dangling_only"] == 0 and out["skipped_no_evidence"] == 0
+
+
+def test_every_claim_sentence_lands_in_exactly_one_bucket():
+    rec = {"id": "q", "sentences": [
+        {**sent("The maximum dose is 40 mg per day."), "cited": [1]},
+        {"sentence": "uncited", "evidence": "", "cited": []},
+        {"sentence": "dangling only", "evidence": "", "cited": [], "dangling": [9]},
+        {"sentence": "valid ref, blank text", "evidence": "  ", "cited": [2]},
+        {**sent("Zorbex tablets are not recommended in patients with severe renal impairment."), "cited": [1], "dangling": [7, 8]},
+    ]}
+    o = C.score_record(rec)
+    assert (len(o["sentences"]), o["n_uncited"], o["n_dangling_only"], o["skipped_no_evidence"]) == (2, 1, 1, 1)
+    assert o["n_dangling_refs"] == 3 and o["n_sentences_with_dangling"] == 2
+
+
+def test_narrowed_sources_are_counted():
+    rec = {"id": "q", "sentences": [{**sent("The maximum dose is 40 mg per day."), "cited": [1, 2], "dropped_sources": [2]},
+                                    {**sent("The maximum dose is 40 mg per day."), "cited": [1, 2, 3], "dropped_sources": [2, 3]}]}
+    o = C.score_record(rec)
+    assert o["n_sources_narrowed"] == 3 and o["n_sentences_narrowed"] == 2
 
 
 def test_label_value_must_be_boolean():
@@ -113,16 +136,57 @@ def test_label_value_must_be_boolean():
         C.score_record({"id": "q", "sentences": [sent("x", supported="yes")]})
 
 
-def test_rows_to_records_maps_citations_to_chunk_text():
-    row = {"id": "q1", "not_found": False,
+RAW = ("Zorbex is taken once daily [1]. The dose is five milligrams [2][9]. Zorbex may cause drowsiness [9]. "
+       "Patients should rest. Warfarin: not mentioned in the sources.\n\nThe tablet is white.")
+
+
+def answer_row(**kw):
+    row = {"id": "q1", "not_found": False, "raw_answer": RAW,
            "retrieved": [{"n": 1, "chunk_id": "c1"}, {"n": 2, "chunk_id": "c2"}],
-           "verification": [{"sentence": "A.", "cited": [2, 1]}, {"sentence": "B.", "cited": []},
-                            {"sentence": "C.", "cited": [9]}]}
-    recs = C.rows_to_records([row, {"id": "q2", "not_found": True, "retrieved": [], "verification": []}],
+           "verification": [
+               {"sentence": "Zorbex is taken once daily.", "cited": [1], "supported": True},
+               {"sentence": "The dose is five milligrams.", "cited": [2], "supported": True},
+               {"sentence": "Zorbex may cause drowsiness.", "cited": [], "supported": False},
+               {"sentence": "Patients should rest.", "cited": [], "supported": False},
+               {"sentence": "The tablet is white.", "cited": [], "supported": False}]}
+    row.update(kw)
+    return row
+
+
+def test_rows_to_records_reads_the_raw_answer_so_nothing_is_hidden():
+    recs = C.rows_to_records([answer_row(), {"id": "q2", "not_found": True, "retrieved": [], "verification": []}],
                              {"c1": "one", "c2": "two"}.__getitem__)
     assert [r["id"] for r in recs] == ["q1"]
-    assert recs[0]["sentences"] == [{"sentence": "A.", "evidence": "two\none"},
-                                    {"sentence": "C.", "evidence": ""}]
+    r = recs[0]
+    assert r["raw_answer_parsed"] is True and r["n_gap_statements"] == 1
+    by = {s["sentence"]: s for s in r["sentences"]}
+    assert len(r["sentences"]) == 5               # the gap statement is not a claim; the other 5 all appear
+    # "Patients should rest." has no marker of its own and inherits [9] from the sentence above (verify does the same)
+    assert [x["dangling"] for x in r["sentences"]] == [[], [9], [9], [9], []]
+    assert by["Zorbex is taken once daily."] == {"sentence": "Zorbex is taken once daily.", "evidence": "one",
+                                                 "cited": [1], "dangling": [], "dropped_sources": []}
+    # [2][9]: 9 does not exist. The model's valid citation is kept; the dangling one is recorded, not dropped
+    s2 = by["The dose is five milligrams."]
+    assert (s2["evidence"], s2["cited"], s2["dangling"]) == ("two", [2], [9])
+    # only dangling -> no evidence, but flagged, and the verifier stored cited=[]
+    s3 = by["Zorbex may cause drowsiness."]
+    assert (s3["evidence"], s3["cited"], s3["dangling"]) == ("", [], [9])
+    assert by["The tablet is white."]["dangling"] == [] and by["The tablet is white."]["cited"] == []
+
+
+def test_rows_to_records_counts_sources_the_verifier_narrowed_away():
+    raw = "Zorbex is taken once daily [1][2]."
+    row = answer_row(raw_answer=raw, verification=[{"sentence": "Zorbex is taken once daily.", "cited": [1], "supported": True}])
+    s = C.rows_to_records([row], {"c1": "one", "c2": "two"}.__getitem__)[0]["sentences"][0]
+    assert s["cited"] == [1, 2] and s["evidence"] == "one\ntwo" and s["dropped_sources"] == [2]
+
+
+def test_rows_to_records_without_raw_answer_falls_back_and_says_so():
+    row = {"id": "q1", "not_found": False, "retrieved": [{"n": 1, "chunk_id": "c1"}],
+           "verification": [{"sentence": "A.", "cited": [1]}, {"sentence": "B.", "cited": []}]}
+    r = C.rows_to_records([row], {"c1": "one"}.__getitem__)[0]
+    assert r["raw_answer_parsed"] is False
+    assert [(s["sentence"], s["evidence"]) for s in r["sentences"]] == [("A.", "one"), ("B.", "")]
 
 
 # ---- cluster bootstrap ------------------------------------------------------------------------------------
@@ -210,3 +274,101 @@ def test_cli_unknown_question_id_is_an_error(tmp_path):
     eval_set = tmp_path / "set.jsonl"
     eval_set.write_text(json.dumps({"id": "q1", "split": "test"}) + "\n")
     assert C.main([str(recs), "--eval-set", str(eval_set), "--split", "test"]) == 1
+
+
+# ---- review fixes: uncited / dangling reporting, all_claims, polarity gate, frozen constant ---------------------
+
+def test_report_shows_every_bucket_next_to_the_intervals():
+    recs = [{"id": "q1", "sentences": [
+                {**sent("The maximum dose is 40 mg per day."), "cited": [1]},
+                {"sentence": "uncited claim", "evidence": "", "cited": []},
+                {"sentence": "dangling claim", "evidence": "", "cited": [], "dangling": [9]},
+                {**sent("The maximum dose is 40 mg per day."), "cited": [1, 2], "dangling": [8], "dropped_sources": [2]}]},
+            {"id": "q2", "sentences": [{"sentence": "valid ref, no text", "evidence": "", "cited": [3]}],
+             "n_gap_statements": 2, "raw_answer_parsed": True},
+            {"id": "q3", "sentences": [], "raw_answer_parsed": False}]
+    rep = C.report(recs, n_resamples=50)
+    assert rep["n_sentences"] == 2                       # scored (cited, with evidence)
+    assert rep["n_uncited_sentences"] == 1
+    assert rep["n_dangling_only_sentences"] == 1
+    assert rep["n_dangling_citations"] == 2 and rep["n_sentences_with_dangling"] == 2
+    assert rep["n_sources_narrowed"] == 1 and rep["n_sentences_narrowed"] == 1
+    assert rep["n_skipped_no_evidence"] == 1
+    assert rep["n_gap_statements"] == 2
+    assert rep["n_records_without_raw_answer"] == 1
+    assert rep["n_claim_sentences"] == 5
+
+
+def test_all_claims_counts_uncited_and_dangling_as_unsupported():
+    recs = [{"id": "q1", "sentences": [
+        sent("The maximum dose is 40 mg per day."),
+        sent("The maximum dose is 40 mg per day."),
+        {"sentence": "uncited claim", "evidence": ""},
+        {"sentence": "dangling claim", "evidence": "", "dangling": [9]}]}]
+    rep = C.report(recs, n_resamples=200)
+    assert (rep["labels"]["supported"]["k"], rep["labels"]["supported"]["n"]) == (2, 2)
+    ac = rep["all_claims"]["supported"]
+    assert (ac["k"], ac["n"]) == (2, 4) and ac["rate"] == 0.5
+    assert ac["wilson95"] == list(C.wilson(2, 4))
+    assert set(rep["all_claims"]) == {"n_claims", "supported"}     # mismatch labels cannot be judged on uncited text
+    assert rep["all_claims"]["n_claims"] == 4
+
+
+def test_all_claims_also_counts_blank_evidence_as_unsupported():
+    recs = [{"id": "q", "sentences": [sent("The maximum dose is 40 mg per day."),
+                                      {"sentence": "valid ref, no text", "evidence": "", "cited": [3]}]}]
+    ac = C.report(recs, n_resamples=50)["all_claims"]["supported"]
+    assert (ac["k"], ac["n"]) == (1, 2)
+
+
+def test_all_claims_is_never_higher_than_the_cited_only_rate():
+    rep = C.report(records(), n_resamples=100)
+    assert rep["all_claims"]["supported"]["rate"] <= rep["labels"]["supported"]["rate"]
+
+
+def test_negation_overlap_constant_is_frozen_in_code_and_spec():
+    assert C.NEG_MIN_OVERLAP == 0.5
+    spec = (Path(__file__).resolve().parents[1] / "docs" / "spec-eval-set-v2.md").read_text()
+    assert "NEG_MIN_OVERLAP = 0.5" in spec and "frozen" in spec.lower()
+    assert C.report([], n_resamples=10)["settings"]["negation_min_overlap"] == 0.5
+
+
+def test_polarity_judged_follows_the_overlap_gate():
+    assert C.polarity_judged("The maximum dose is 40 mg per day.", EV) is True
+    assert C.polarity_judged("Quillavex is taken with breakfast.", EV) is False
+    assert C.polarity_judged("Zorbex tablets are stored at 25 degrees.", EV) is False
+
+
+def test_report_counts_sentences_where_polarity_was_not_judged():
+    recs = [{"id": "q", "sentences": [
+        sent("The maximum dose is 40 mg per day."),
+        sent("Quillavex is taken with breakfast."),
+        sent("Zorbex tablets are stored at 25 degrees."),
+        sent("Quillavex is taken with breakfast.", negation_mismatch=False)]}]    # a human judged this one
+    rep = C.report(recs, n_resamples=50)
+    assert rep["n_polarity_not_judged"] == 2
+    assert rep["labels"]["negation_mismatch"]["n_polarity_not_judged"] == 2
+    assert rep["labels"]["supported"].get("n_polarity_not_judged") is None
+
+
+def test_cli_test_split_fails_when_valid_citations_have_no_evidence(tmp_path, capsys):
+    rec = {"id": "q2", "sentences": [{"sentence": "valid ref, no text", "evidence": "", "cited": [3]}]}
+    recs = tmp_path / "recs.jsonl"
+    recs.write_text(json.dumps(rec) + "\n")
+    eval_set = tmp_path / "set.jsonl"
+    eval_set.write_text(json.dumps({"id": "q2", "split": "test"}) + "\n")
+    out = tmp_path / "out.json"
+    assert C.main([str(recs), "--eval-set", str(eval_set), "--split", "test", "--out", str(out)]) == 1
+    assert "n_skipped_no_evidence" in capsys.readouterr().err
+    assert not out.exists()                      # no numbers are written from a run that lost evidence
+    eval_set.write_text(json.dumps({"id": "q2", "split": "tune"}) + "\n")
+    assert C.main([str(recs), "--eval-set", str(eval_set), "--split", "tune", "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["n_skipped_no_evidence"] == 1     # other splits report it instead
+
+
+def test_cli_test_split_passes_when_nothing_was_skipped(tmp_path):
+    recs = tmp_path / "recs.jsonl"
+    recs.write_text(json.dumps({"id": "q1", "sentences": [sent("The maximum dose is 40 mg per day.")]}) + "\n")
+    eval_set = tmp_path / "set.jsonl"
+    eval_set.write_text(json.dumps({"id": "q1", "split": "test"}) + "\n")
+    assert C.main([str(recs), "--eval-set", str(eval_set), "--split", "test", "--out", str(tmp_path / "o.json")]) == 0
