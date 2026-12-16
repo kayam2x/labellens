@@ -34,7 +34,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -178,14 +180,67 @@ def build_rows(res: dict) -> list[dict]:
     return [{key: v for key, v in r.items() if v is not None} for r in rows]
 
 
-def render_md(res: dict) -> str:
+# The hand-written label above the End-to-end block of an older run (issue #6). It belongs to one run,
+# so it is carried over only while results.json still holds that run (same date), never onto a fresh one.
+OLDER_RUN_RE = re.compile(r"^> \*\*Older run \((\d{4}-\d{2}-\d{2})\)\.\*\*.*$", re.M)
+AUDIT_FILE = "audit_replay.json"
+
+
+def older_run_note(prior_md: str | None, generated_at: str) -> str | None:
+    """The prior results.md's 'Older run (DATE)' line, if DATE is the date of this results.json."""
+    m = OLDER_RUN_RE.search(prior_md or "")
+    return m.group(0) if m and m.group(1) == generated_at[:10] else None
+
+
+def _interval_row(label: str, thr: str, ci: dict, count: tuple[int, int] | None, n_note: str) -> str:
+    val = f"{fmt(ci['point'], 1)}%" + (f" ({count[0]} of {count[1]})" if count else "")
+    return (f"| {label} | {thr} | {val} | {fmt(ci['lo'], 1)} to {fmt(ci['hi'], 1)}% | {n_note} |")
+
+
+def render_audit_section(audit: dict) -> list[str]:
+    """Held-out answer-level numbers and their bootstrap intervals, copied from evals/audit_replay.json
+    (written by evals/audit_replay.py with evals/bootstrap.py). Nothing is computed here."""
+    ch, df = audit["thresholds_chosen"], audit["thresholds_defaults"]
+    L = ["", f"## Answer-level, held-out test half (n = {audit['n_questions']} questions)", "",
+         f"Source: `evals/{AUDIT_FILE}`, a replay of `{audit['source']}` ({audit['llm']}, embedder `{audit['embedder']}`), "
+         f"{audit['split']}. This is a different run from the End-to-end block above; do not compare the two. "
+         f"Intervals are 95% percentile bootstrap (`evals/bootstrap.py`, {audit['bootstrap_chosen_gate_on']['n_resamples']:,} "
+         f"resamples, seed {audit['bootstrap_chosen_gate_on']['seed']}), scope gate on. Percentages use the same rounding as the tables above (nearest, exact ties to even).",
+         "", f"> {audit['provenance_note']}", "",
+         "| Metric | Thresholds | Value | 95% interval | n |", "|---|---|---|---|---|"]
+    for name, thr, key in (("chosen on the tune half", ch, "chosen"), ("deployed defaults", df, "defaults")):
+        tag = f"{name} (support {thr['support']}, max drop {thr['max_drop_rate']})"
+        b, g = audit[f"bootstrap_{key}_gate_on"], audit[f"{key}_gate_on"]
+        ref, ans = g["refusals_of_unanswerable"], g["answered_of_answerable"]
+        L += [_interval_row("Refusal of unanswerable", tag, b["refusal_rate_unanswerable"], (ref["count"], ref["n"]),
+                            f"{ref['n']} unanswerable"),
+              _interval_row("Answered of answerable", tag, b["answer_rate_answerable"], (ans["count"], ans["n"]),
+                            f"{ans['n']} answerable"),
+              _interval_row("Balanced accuracy", tag, b["balanced_accuracy"], None, f"{b['balanced_accuracy']['n']} questions"),
+              _interval_row("Citation precision", tag, b["citation_precision"], None,
+                            f"{b['citation_precision']['n']} answered answerable")]
+    off = audit["chosen_gate_off"]["refusals_of_unanswerable"]
+    L += ["", f"With the scope gate off (chosen thresholds) the model refused {off['count']} of {off['n']} unanswerable "
+              f"questions. No interval: this count is not bootstrapped."]
+    return L
+
+
+def render_md(res: dict, prior_md: str | None = None, audit: dict | None = None) -> str:
+    """prior_md: the existing results.md, so the 'Older run' label survives a regeneration of the same run.
+    audit: parsed evals/audit_replay.json, rendered as its own section with its bootstrap intervals."""
     k = res["k"]
+    by_cat = res["golden"]["by_cat"]
     L = ["# LabelLens eval results", "",
-         f"Golden set: {res['golden']['n']} questions {res['golden']['by_cat']}. "
+         f"Golden set: {res['golden']['n']} questions {by_cat}. "
          f"Embedder: `{res['env']['embedder']}`, reranker: `{res['env']['reranker']}`, LLM: `{res['env']['llm']}`.", ""]
     if res["env"]["warnings"]:
         L += ["> " + w for w in res["env"]["warnings"]] + [""]
+    n_ret = {r["n"] for r in res["retrieval"].values()}
+    cats = [c for c in next(iter(res["retrieval"].values()))["recall_by_cat"]] if res["retrieval"] else []
     L += ["## Retrieval baselines (answerable questions)", "",
+          f"n = {', '.join(str(n) for n in sorted(n_ret))} answerable questions per mode ("
+          + ", ".join(f"{c} {by_cat.get(c, '?')}" for c in cats) + "); latency is over the same queries. "
+          "No intervals: per-question retrieval hits are not stored.", "",
           f"| Mode | Recall@{k} | MRR | G1 | G2 | G3 | G4 | p50 ms | p95 ms |", "|---|---|---|---|---|---|---|---|---|"]
     for m, r in res["retrieval"].items():
         bc = r["recall_by_cat"]
@@ -194,21 +249,35 @@ def render_md(res: dict) -> str:
                  f" | {fmt(r['p50_ms'])} | {fmt(r['p95_ms'])} |")
     a = res.get("answers")
     if a:
-        L += ["", "## End-to-end (hybrid_rerank + answer)", "", "| Metric | Value |", "|---|---|",
-              f"| Abstention accuracy | {fmt(a['abstention_accuracy'], 1)}% |",
-              f"| Abstention accuracy on G5 | {fmt(a['abstention_by_cat'].get('G5'), 1)}% |",
-              f"| Citation precision | {fmt(a['citation_precision'], 1)}% |",
-              f"| Verifier support rate | {fmt(a['verifier_support'], 1)}% |",
+        L += ["", "## End-to-end (hybrid_rerank + answer)", ""]
+        note = older_run_note(prior_md, res["generated_at"])
+        if note:
+            L += [note, ""]
+        nq = a.get("n", res["golden"]["n"])
+        n_cp = sum(q.get("citation_precision") is not None for q in res.get("per_question") or [])
+        n_cp_txt = f"{n_cp} answered answerable" if n_cp else "n not stored"
+        n_g5 = by_cat.get("G5")
+        n_txt = f"{nq} questions"
+        L += ["| Metric | Value | n |", "|---|---|---|",
+              f"| Abstention accuracy | {fmt(a['abstention_accuracy'], 1)}% | {n_txt} |",
+              f"| Abstention accuracy on G5 | {fmt(a['abstention_by_cat'].get('G5'), 1)}% | {n_g5} G5 questions |",
+              f"| Citation precision | {fmt(a['citation_precision'], 1)}% | {n_cp_txt} |",
+              f"| Verifier support rate | {fmt(a['verifier_support'], 1)}% | n not stored |",
               f"| Faithfulness (LLM judge{', ' + res['judge']['judge'] if res.get('judge') else ''}) | "
               f"{fmt((res.get('judge') or {}).get('faithfulness'), 1)}"
-              f"{'% (' + str(res['judge']['n_answers']) + ' answers, ' + str(res['judge']['n_claims']) + ' claims)' if (res.get('judge') or {}).get('faithfulness') is not None else ''} |",
-              f"| Faithfulness (Ragas) | {fmt((res.get('ragas') or {}).get('faithfulness'), 1)} |",
-              f"| Answer relevancy (Ragas) | {fmt((res.get('ragas') or {}).get('answer_relevancy'), 1)} |",
-              f"| Latency p50 / p95 ms | {fmt(a['p50_ms'])} / {fmt(a['p95_ms'])} |",
-              f"| Tokens / query | {fmt(a['tokens_per_query'])} |",
-              f"| Cost / query | ${a['cost_per_query_usd']:.4f} |",
+              f"{'% (' + str(res['judge']['n_answers']) + ' answers, ' + str(res['judge']['n_claims']) + ' claims)' if (res.get('judge') or {}).get('faithfulness') is not None else ''} | "
+              f"{'see value' if (res.get('judge') or {}).get('faithfulness') is not None else 'not run'} |",
+              f"| Faithfulness (Ragas) | {fmt((res.get('ragas') or {}).get('faithfulness'), 1)} | "
+              f"{'not run' if not (res.get('ragas') or {}).get('faithfulness') else n_txt} |",
+              f"| Answer relevancy (Ragas) | {fmt((res.get('ragas') or {}).get('answer_relevancy'), 1)} | "
+              f"{'not run' if not (res.get('ragas') or {}).get('answer_relevancy') else n_txt} |",
+              f"| Latency p50 / p95 ms | {fmt(a['p50_ms'])} / {fmt(a['p95_ms'])} | {n_txt} |",
+              f"| Tokens / query | {fmt(a['tokens_per_query'])} | {n_txt} |",
+              f"| Cost / query | ${a['cost_per_query_usd']:.4f} | {n_txt} |",
               f"| Suggested LABELLENS_MIN_SCORE | {a['suggested_min_score'] if a['suggested_min_score'] is None else round(a['suggested_min_score'], 4)} "
-              f"(G5 split accuracy {fmt(a['min_score_accuracy'], 1)}%) |"]
+              f"(G5 split accuracy {fmt(a['min_score_accuracy'], 1)}%) | n not stored |"]
+    if audit:
+        L += render_audit_section(audit)
     L += ["", f"_Generated {res['generated_at']} by `python -m evals.run`. Not medical advice._", ""]
     return "\n".join(L)
 
@@ -282,6 +351,15 @@ def run(golden: str, k: int = 8, index_dir: str | None = None, llm: str | None =
     return res
 
 
+def _read(p: Path) -> str | None:
+    return p.read_text() if p.exists() else None
+
+
+def _audit(out: Path) -> dict | None:
+    p = out / AUDIT_FILE
+    return json.loads(p.read_text()) if p.exists() else None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--golden", default=str(ROOT / "golden.jsonl"))
@@ -295,6 +373,8 @@ def main(argv=None):
                     help="claim-level LLM-judge faithfulness via Ollama (default ollama:qwen2.5:3b)")
     ap.add_argument("--out", default=str(ROOT))
     ap.add_argument("--gate", default=None, help="baseline results.json; exit 1 on a >2pt drop")
+    ap.add_argument("--render-only", action="store_true",
+                    help="no eval, no models: rebuild <out>/results.md from <out>/results.json (keeps the 'Older run' label)")
     ap.add_argument("--refresh", action="store_true",
                     help="no eval: add schema_version/rows to an existing <out>/results.json (results.md untouched)")
     a = ap.parse_args(argv)
@@ -306,15 +386,22 @@ def main(argv=None):
         jp.write_text(json.dumps(res, indent=2, default=str))
         print(f"refreshed {jp}: {len(res['rows'])} rows")
         return
+    if a.render_only:
+        out = Path(a.out)
+        res = json.loads((out / "results.json").read_text())
+        (out / "results.md").write_text(render_md(res, _read(out / "results.md"), _audit(out)))
+        print(f"rewrote {out / 'results.md'} from results.json")
+        return
     if not Path(a.golden).exists():
         from .generate import main as gen
         gen(["--db", a.db, "--out", a.golden])
     res = run(a.golden, a.k, a.index, a.llm, not a.no_answers, a.ragas, a.judge)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "results.md").write_text(render_md(res))
+    md = render_md(res, _read(out / "results.md"), _audit(out))
+    (out / "results.md").write_text(md)
     (out / "results.json").write_text(json.dumps(res, indent=2, default=str))
-    print(render_md(res))
+    print(md)
     if a.gate:
         fails = gate(res, a.gate)
         if fails:
