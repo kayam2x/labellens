@@ -128,7 +128,7 @@ def test_parse_query(env):
     p = parse_query("Which statins mention myopathy in Warnings and Precautions?", idx)
     assert p.is_comparison and "warnings and precautions" in p.sections
     p = parse_query("Does warfarin's label list an interaction with fluconazole?", idx)
-    assert p.drugs == ["WARFARIN SODIUM"]
+    assert p.drugs == ["warfarin"] and p.ingredients == ["warfarin"]   # salt form -> ingredient
     p = parse_query("What changed in the Boxed Warning for metformin since 2023?", idx)
     assert p.is_change and p.year == "2023" and "boxed warning" in p.sections
 
@@ -138,7 +138,7 @@ def test_parse_versions_and_titles(env):
     p = parse_query("What changed in the Dosage and Administration section of the metfix label "
                     "between version 1 (Jan 2020) and version 2 (Mar 2023)?", idx)
     assert p.is_change and p.versions == ["1", "2"] and p.sections == ["dosage and administration"]
-    assert p.drugs == ["METFIX"]
+    assert p.drugs == ["metfix"] and p.ingredients == ["metformin"]    # brand kept as the filter key
     assert parse_query("Warfarin bleeding risk", idx).versions == []
 
 
