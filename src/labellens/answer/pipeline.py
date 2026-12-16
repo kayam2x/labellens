@@ -9,7 +9,7 @@ from .chunks import Chunk, to_chunk
 from .llm import LLMClient, get_llm
 from .prompt import build_messages, build_repair_messages
 from .scope import ScopeGate
-from .verify import has_citations, verify
+from .verify import get_scorer, has_citations, verify
 
 # A question that names one of these sections must be answered from that section: small
 # models happily quote a Warnings paragraph when asked for a boxed warning that doesn't exist.
@@ -56,6 +56,9 @@ class Answerer:
         env = os.getenv("LABELLENS_MIN_SCORE")
         self.min_score = min_score if min_score is not None else (float(env) if env else None)
         self.max_drop_rate = max_drop_rate
+        if scorer is None:   # resolve LABELLENS_VERIFIER once: an NLI scorer holds a model, never rebuild it per request
+            scorer, default_t = get_scorer()
+            threshold = default_t if threshold is None else threshold
         self.scorer, self.threshold = scorer, threshold
         self.scope = scope
         self.repair = repair and os.getenv("LABELLENS_REPAIR", "1") != "0"

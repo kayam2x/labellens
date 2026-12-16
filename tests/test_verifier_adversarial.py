@@ -2,7 +2,10 @@
 
 Each case is (claim, source passage, should the claim be supported). Known gaps are strict
 xfails: when a fix lands, the unexpected pass fails the run and the marker has to come off.
-After T3 (docs/spec-verifier-rules.md) only the two gaps it does not cover stay marked.
+After T3 (docs/spec-verifier-rules.md) only the two gaps it does not cover stay marked. They stay
+marked here because this file runs the deployed default (lexical); tests/test_verifier_nli.py runs
+every case through the hybrid verifier, unmarked, with the fake backend (plumbing only; real NLI unmeasured); see
+docs/spec-verifier-nli.md.
 """
 import pytest
 

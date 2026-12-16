@@ -1,8 +1,8 @@
 """Citation support verifier.
 
-Default is a fast lexical verifier (content-word + number overlap against the cited
-chunk). An optional NLI verifier (sentence-transformers CrossEncoder) can be plugged in
-with LABELLENS_VERIFIER=nli. Each sentence must be supported by at least one cited chunk.
+Default is a fast lexical verifier: the Stage 1 rule layer (quantities, negation, direction, then
+content-word overlap against the cited chunk). LABELLENS_VERIFIER=hybrid adds Stage 2, an NLI
+entailment check (answer/nli.py), on sentences Stage 1 passes or finds ambiguous; =nli is NLI only.
 """
 from __future__ import annotations
 import os
@@ -373,24 +373,24 @@ def lexical_score(claim: str, evidence: str) -> float:
     return len(cw & content_words(ec)) / len(cw)
 
 
-class NLIScorer:
-    def __init__(self, model: str = "cross-encoder/nli-deberta-v3-xsmall"):
-        from sentence_transformers import CrossEncoder  # optional dep
-        self.model = CrossEncoder(model)
-
-    def __call__(self, claim, evidence):
-        import numpy as np
-        logits = self.model.predict([(evidence, claim)])[0]
-        p = np.exp(logits - logits.max()); p /= p.sum()
-        return float(p[1])   # label order: contradiction, entailment, neutral
+_SCORERS: dict = {}   # (mode, threshold, NLIConfig, fake) -> (scorer, t): one model per config, not per call
 
 
 def get_scorer(name: str | None = None) -> tuple[Scorer, float]:
-    name = (name or os.getenv("LABELLENS_VERIFIER", "lexical")).lower()
-    if name == "nli":
-        return NLIScorer(), 0.5
-    return lexical_score, float(os.getenv("LABELLENS_SUPPORT_THRESHOLD", "0.6"))
-
+    """LABELLENS_VERIFIER: lexical (default, also when empty; the Stage 1 rule layer above), hybrid (Stage 1
+    first, then Stage 2 NLI where Stage 1 passed or is unsure; answer/nli.py) or nli (NLI only). lexical and
+    hybrid use LABELLENS_SUPPORT_THRESHOLD (0.6, the deployed default); nli keeps 0.5. Models load lazily."""
+    name = (name or os.getenv("LABELLENS_VERIFIER") or "").strip().lower() or "lexical"
+    threshold = float(os.getenv("LABELLENS_SUPPORT_THRESHOLD", "0.6"))
+    if name == "lexical":
+        return lexical_score, threshold
+    from . import nli   # imported only when asked for: the default path never touches NLI code
+    if name not in ("hybrid", "nli"):
+        raise ValueError(f"LABELLENS_VERIFIER={name!r}: expected lexical, hybrid or nli")
+    cfg = nli.NLIConfig.from_env()
+    key = (name, threshold if name == "hybrid" else None, cfg, nli._fake_models())   # env changes get their own
+    return _SCORERS.get(key) or _SCORERS.setdefault(key, (   # built only on a miss; models load on first use
+        (nli.HybridScorer(nli.get_nli_backend(cfg), threshold, cfg), threshold) if name == "hybrid" else (nli.NLIScorer(cfg=cfg), 0.5)))
 
 _SALT = {"hydrochloride", "sodium", "potassium", "calcium", "acetate", "sulfate", "phosphate",
          "tablets", "injection", "extended", "release", "and", "oral", "solution", "capsules"}
