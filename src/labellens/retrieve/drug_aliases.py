@@ -145,6 +145,7 @@ DISTINCT_PRODUCT_BRANDS: dict[str, str] = {
 # What normalize.DrugNormalizer uses by default.
 ALIASES: dict[str, str] = {**SYNONYMS, **BRAND_ALIASES}
 
-# Single brand words the scope gate checks whatever their case.
-BRAND_WORDS: frozenset[str] = frozenset(
-    b for b in (*BRAND_ALIASES, *DISTINCT_PRODUCT_BRANDS) if " " not in b)
+# Brand words the scope gate refuses whatever their case unless the brand itself is in the corpus or the
+# retrieved text (answer/scope.py). Only distinct-product brands: a BRAND_ALIASES brand names the same
+# product as its ingredient's labels, so the gate lets it through when that ingredient's label is retrieved.
+DISTINCT_BRAND_WORDS: frozenset[str] = frozenset(b for b in DISTINCT_PRODUCT_BRANDS if " " not in b)

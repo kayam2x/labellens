@@ -1,6 +1,8 @@
 # Spec: drug-name normalization before retrieval (issue #3)
 
-Scope: `src/labellens/retrieve/normalize.py` (new) and `parse_query` in `src/labellens/retrieve/query.py`.
+Scope: `src/labellens/retrieve/normalize.py` (new), `src/labellens/retrieve/drug_aliases.py` (new),
+`parse_query` and the read-only label DB lookup in `src/labellens/retrieve/query.py`, and the brand check in
+`src/labellens/answer/scope.py`.
 `core.py` is not edited (web/lib/arch.ts pins two of its line numbers). Offline and deterministic: no
 network, no model, same input gives the same output.
 
@@ -44,7 +46,8 @@ index. Fallback when no DB is found: each chunk name is treated as a generic nam
     another product with a different indication, route or non-interchangeable strength (Viagra vs Revatio,
     Zometa vs Reclast, Proscar vs Propecia, Exjade vs Jadenu, Provera vs Depo-Provera, Lysteda vs
     Cyklokapron, Medrol vs Solu-Medrol, Advil/Motrin, EpiPen, ...): mapping it to the ingredient would
-    answer one product's question from the other product's label. The scope gate still knows these names.
+    answer one product's question from the other product's label. The scope gate refuses these names
+    (see Known limits).
   - No alias may be a lone salt, ion or common word: those surfaces are never matched (a test checks).
 - Never a standalone drug: names with no 3-letter word (`30`, `0.004%`), and common words that are also
   label names (air, oxygen, nitrogen, dextrose, sodium, potassium, calcium, anticoagulant, animal, ...).
@@ -66,13 +69,20 @@ ingredient stay two drugs, whether in the corpus or aliased ("Orfadin vs Nityr";
 Routing, drug boost and fan-out read `drugs` exactly as before.
 
 ## Known limits
-- The scope gate (answer/scope.py) checks every known brand word (`BRAND_ALIASES` and
-  `DISTINCT_PRODUCT_BRANDS`) in any case, not only capitalized words: "what is the max viagra dose" is
-  refused unless the brand is a corpus label name (brand/generic columns; general label vocabulary does
-  not count) or the retrieved text contains it. So a question naming only a brand alias ("glucophage",
-  "Glucophage") is refused there when no retrieved text names it, though retrieval finds the metformin
-  labels. Residual gap: a retrieved label that names the brand in passing (an interaction warning such as
-  "do not use with VIAGRA") lets the question through.
+- Scope gate (answer/scope.py): a `DISTINCT_PRODUCT_BRANDS` word is refused in any case ("what is the max
+  viagra dose", "zometa", "exjade", "provera") unless it is a corpus label name (brand/generic columns;
+  general label vocabulary does not count) or a whole word of the retrieved text. Whole words only, and a
+  hyphen-joined name is one word: "Depo-Provera" in a reference list does not count as "provera", and
+  "specialist" does not count as "cialis". A `BRAND_ALIASES` brand ("glucophage", "Lipitor", "Toprol-XL")
+  passes when every word of its ingredient is in the retrieved text; without that it is checked like any
+  other word (capitalized or in a "dose of X" slot it is refused). Residual gap: a retrieved label that
+  names a distinct-product brand as a whole word in passing (an interaction warning such as "do not use
+  with VIAGRA"; on the real corpus an erythromycin label does) lets the question through. The gate's
+  older capitalized-word and "dose of X" checks still compare by substring (unchanged here).
+- Salt and release forms are merged into the ingredient: the salt the user typed is dropped. "metoprolol
+  succinate vs metoprolol tartrate" -> `metoprolol` (succinate ER and tartrate IR labels together), and
+  "betamethasone dipropionate vs betamethasone valerate" -> `betamethasone` (one drug, so no fan-out).
+  Also prochlorperazine edisylate/maleate, estradiol valerate, methylprednisolone acetate.
 - `build_mask` still matches by substring in both directions (core.py, not changed here).
 - Single-word gases (Air, Oxygen, Nitrogen) lose the drug boost when named alone.
 - Retrieval eval numbers will move; a tune-split replay is needed before a PR. No eval was run here.
