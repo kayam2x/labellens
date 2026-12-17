@@ -102,7 +102,7 @@ export const STAGES: Stage[] = [
       "If the first draft has no citations, it gets one retry with a format reminder.",
     ],
     code: { file: "src/labellens/answer/llm.py", line: 16, symbol: "class OllamaLLM" },
-    also: [{ file: "src/labellens/answer/pipeline.py", line: 91, symbol: "msgs = build_messages" }],
+    also: [{ file: "src/labellens/answer/pipeline.py", line: 94, symbol: "msgs = build_messages" }],
   },
   {
     id: "verifier", label: "Verifier", col: 5, row: 0,
@@ -122,10 +122,10 @@ export const STAGES: Stage[] = [
       "After the model runs: refuses when too many sentences fail verification, or when the model itself says NOT_FOUND.",
       "Refusing is a designed outcome here. The cost is that some answerable questions are held back too.",
     ],
-    code: { file: "src/labellens/answer/pipeline.py", line: 73, symbol: "def retrieval_ok" },
+    code: { file: "src/labellens/answer/pipeline.py", line: 76, symbol: "def retrieval_ok" },
     also: [
       { file: "src/labellens/answer/scope.py", line: 72, symbol: "class ScopeGate" },
-      { file: "src/labellens/answer/pipeline.py", line: 118, symbol: "vr.drop_rate > self.max_drop_rate" },
+      { file: "src/labellens/answer/pipeline.py", line: 121, symbol: "vr.drop_rate > self.max_drop_rate" },
     ],
   },
 ];
