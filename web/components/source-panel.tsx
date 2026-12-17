@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getLabel } from "@/lib/api";
 import type { Citation, LabelDoc } from "@/lib/types";
-import { cleanName, fmtDate, locateSpan, sectionTitle, stripChunkHeader } from "@/lib/format";
+import { cleanName, docMatchesCitation, fmtDate, locateSpan, pickSection, sectionTitle, stripChunkHeader } from "@/lib/format";
 
 function Highlighted({ text, span }: { text: string; span: string }) {
   const ref = useRef<HTMLElement>(null);
@@ -28,8 +28,10 @@ export function SourcePanel({ citation, onClose }: { citation: Citation | null; 
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!citation) return;
+    let live = true;   // a slow answer for an earlier chip must not replace the label of the chip clicked last
     setErr(null); setDoc(null);
-    getLabel(citation.set_id, citation.version).then(setDoc).catch((e) => setErr(String(e.message ?? e)));
+    getLabel(citation.set_id, citation.version).then((d) => { if (live) setDoc(d); }).catch((e) => { if (live) setErr(String(e.message ?? e)); });
+    return () => { live = false; };
   }, [citation?.set_id, citation?.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!citation) return (
@@ -38,7 +40,8 @@ export function SourcePanel({ citation, onClose }: { citation: Citation | null; 
     </div>
   );
   const title = sectionTitle(citation.section);
-  const section = doc?.sections.find((s) => s.loinc_code === citation.section || s.title.toLowerCase() === citation.section.toLowerCase());
+  const section = pickSection(doc, citation);
+  const docMatches = docMatchesCitation(doc, citation);
   const name = cleanName(doc?.brand) || cleanName(doc?.generic);
   const generic = cleanName(doc?.generic);
   return (
@@ -63,8 +66,14 @@ export function SourcePanel({ citation, onClose }: { citation: Citation | null; 
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         {err && <p className="text-sm text-danger">Could not load the label: {err}. Is the API running on port 8000?</p>}
-        {doc && section && <Highlighted text={section.text} span={citation.span} />}
-        {doc && !section && (
+        {docMatches && section && <Highlighted text={section.text} span={citation.span} />}
+        {doc && !docMatches && (
+          <div className="space-y-3">
+            <p className="text-sm text-muted">The loaded label is not version {String(citation.version) || "(unspecified)"} of this citation&apos;s label. Cited span:</p>
+            <p className="prose-label"><mark>{stripChunkHeader(citation.span)}</mark></p>
+          </div>
+        )}
+        {docMatches && !section && (
           <div className="space-y-3">
             <p className="text-sm text-muted">This section is not stored for version {String(citation.version)}. Cited span:</p>
             <p className="prose-label"><mark>{stripChunkHeader(citation.span)}</mark></p>

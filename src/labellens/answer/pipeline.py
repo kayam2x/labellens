@@ -9,7 +9,7 @@ from .chunks import Chunk, to_chunk
 from .llm import LLMClient, get_llm
 from .prompt import build_messages, build_repair_messages
 from .scope import ScopeGate
-from .verify import has_citations, verify
+from .verify import best_span, has_citations, verify
 
 # A question that names one of these sections must be answered from that section: small
 # models happily quote a Warnings paragraph when asked for a boxed warning that doesn't exist.
@@ -155,7 +155,9 @@ class Answerer:
             for n in used:
                 c = chunks[n - 1]
                 # span: the chunk sentence best supporting a kept sentence that cites n
-                sp = next((s.span for s in vr.kept if s.best_n == n and s.span), None)
+                # (or, when n is never a best source, best_span of the first kept sentence citing it)
+                sp = next((s.span for s in vr.kept if s.best_n == n and s.span), None) or \
+                    next((best_span(s.text, c.text) for s in vr.kept if n in s.cited), None)
                 start, end = sp if sp else (0, min(len(c.text), 240))
                 citations.append({"n": n, "set_id": c.set_id, "version": c.version,
                                   "section": c.section, "span": c.text[start:end],
