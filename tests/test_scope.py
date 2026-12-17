@@ -1,3 +1,4 @@
+import pytest
 from labellens.answer import Answerer
 from labellens.answer.scope import ScopeGate
 
@@ -40,3 +41,28 @@ def test_answerer_refuses_before_calling_the_model():
     assert r["abstained"] and r["abstain_reason"] == "outside_jurisdiction" and "Canada" in r["answer"]
     r = a.ask("What is the maximum daily dose of Zentrovix?")
     assert r["abstained"] and r["abstain_reason"] == "unknown_drug" and "Zentrovix" in r["answer"]
+
+
+# Critic blocker 1: known brands are checked whatever their case, not only when capitalized.
+REVATIO = ["REVATIO is indicated for pulmonary arterial hypertension. The dose is 20 mg three times a day."]
+PAH_GATE = ScopeGate({"sildenafil", "revatio", "citrate", "dose", "dosing", "nitrates", "lopressor"})
+
+
+@pytest.mark.parametrize("q", [
+    "what is the max viagra dose",          # lowercase, no "dose of X" slot, not capitalized
+    "is viagra ok with nitrates",
+    "What is the max Viagra dose?",
+    "VIAGRA dosing",
+    "max dose of viagra",
+])
+def test_lowercase_brand_not_in_corpus_is_refused_with_a_revatio_only_label(q):
+    r = PAH_GATE.check(q, REVATIO)
+    assert r is not None and r.reason == "unknown_drug" and r.detail.lower() == "viagra"
+
+
+def test_brand_passes_when_retrieved_text_names_it_or_it_is_a_corpus_label():
+    assert PAH_GATE.check("is viagra ok with nitrates", ["Do not use with PDE5 inhibitors such as VIAGRA."]) is None
+    assert PAH_GATE.check("what is the revatio dose", REVATIO) is None
+    assert PAH_GATE.check("lopressor dosing", []) is None
+    assert PAH_GATE.check("glucophage dosing", ["metformin text"]).reason == "unknown_drug"
+    assert PAH_GATE.check("toprol-xl dosing", ["metoprolol succinate text"]).detail == "toprol-xl"

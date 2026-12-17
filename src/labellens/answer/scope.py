@@ -5,6 +5,8 @@ Two failure modes the eval found (7B run, held-out unanswerable questions):
     model answered from general knowledge and attached unrelated citations.
   * "What is the maximum daily dose of Zentrovix?" -- a drug that is not in the corpus; the model
     mapped it to a different drug and the citation check passed.
+  * "What is the max viagra dose?" -- a known brand, in any case, that is not a label in the corpus;
+    retrieval can find another product of the same ingredient (Revatio), whose dosing differs.
 Both are decided from the question and the retrieved text, not from model output.
 """
 from __future__ import annotations
@@ -15,6 +17,8 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
+
+from labellens.retrieve.drug_aliases import BRAND_WORDS
 
 _COUNTRIES = (
     r"Canada|Mexico|United Kingdom|Britain|England|Scotland|Wales|Ireland|Europe|Germany|France|Spain|"
@@ -60,8 +64,14 @@ class ScopeResult:
 
 
 class ScopeGate:
-    def __init__(self, known_words: set[str]):
+    """known_words: every word that is not an unknown drug name (label names, section titles, common label
+    vocabulary). drug_names: words of the corpus's brand/generic names only (default: known_words); a known
+    brand word (drug_aliases.BRAND_WORDS) passes only when it is one of these or is in the retrieved text,
+    since a brand named in passing in other labels' text ("do not use with VIAGRA") is not that label."""
+
+    def __init__(self, known_words: set[str], drug_names: set[str] | None = None):
         self.known = {w.lower() for w in known_words}
+        self.names = self.known if drug_names is None else {w.lower() for w in drug_names}
 
     @classmethod
     def from_db(cls, db_path: str | os.PathLike) -> "ScopeGate | None":
@@ -74,6 +84,7 @@ class ScopeGate:
             for b, g in con.execute("SELECT brand, generic FROM labels"):
                 for v in (b, g):
                     words.update(w.lower() for w in _WORD_RE.findall(v or ""))
+            names = set(words)
             # label-section vocabulary ("Adverse Reactions", "How Supplied") is not a drug name
             for (t,) in con.execute("SELECT DISTINCT title FROM sections"):
                 words.update(w.lower() for w in _WORD_RE.findall(t or ""))
@@ -86,7 +97,7 @@ class ScopeGate:
             words.update(w for w, n in df.items() if n >= COMMON_MIN_LABELS)
         finally:
             con.close()
-        return cls(words)
+        return cls(words, names)
 
     @classmethod
     def from_env(cls) -> "ScopeGate | None":
@@ -107,6 +118,10 @@ class ScopeGate:
         if m:
             return ScopeResult("outside_jurisdiction", m.group(0), JURISDICTION_TEXT.format(place=ABROAD_PLACE))
         blob = " ".join(chunk_texts).lower()
+        for tok in _WORD_RE.findall(q):   # known brands in any case ("viagra", "Glucophage", "TOPROL-XL")
+            low = tok.lower()
+            if low in BRAND_WORDS and low not in self.names and low not in blob:
+                return ScopeResult("unknown_drug", tok, UNKNOWN_DRUG_TEXT.format(name=tok))
         for rx in _DRUG_SLOTS:   # lowercase or misspelled drug names ("warfrin", "zentrovix")
             for m in rx.finditer(q):
                 tok = m.group(1)

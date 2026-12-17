@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-from .drug_aliases import ALIASES
+from .drug_aliases import BRAND_ALIASES, SYNONYMS
 
 # Dosage-form and release words: dropped from the end of a name ("METOPROLOL SUCCINATE ER TABLETS").
 FORM_WORDS = frozenset("""
@@ -96,7 +96,7 @@ def ingredients_of(name: str | None) -> tuple[str, ...]:
 class DrugMention:
     surface: str                    # the words as written in the question
     key: str                        # Filters.drug value: ingredient, or brand name for a brand mention
-    kind: str                       # "ingredient" | "brand" | "alias"
+    kind: str                       # "ingredient" | "brand" | "alias" (synonym) | "brand_alias"
     ingredients: tuple[str, ...]    # canonical ingredient(s)
     start: int
     end: int
@@ -114,11 +114,18 @@ class DrugNormalizer:
     """Surface form -> (key, kind, ingredients), built from (brand, generic) pairs. Deterministic: the
     pairs are sorted first, so input order never changes the result.
 
-    aliases: alias -> target name (default: drug_aliases.ALIASES). A target that is not a corpus name is
-    skipped, and a corpus name always wins over an alias spelled the same.
+    aliases: synonym -> target name, read like the ingredient (default: drug_aliases.SYNONYMS).
+    brand_aliases: out-of-corpus brand -> target name, read like a brand (a product) when merging
+    (default: drug_aliases.BRAND_ALIASES when `aliases` is also left out, else none). A target that is not
+    a corpus name is skipped, and a corpus name always wins over an alias spelled the same.
     """
 
-    def __init__(self, pairs: Iterable[tuple[str | None, str | None]], aliases: Mapping[str, str] | None = None):
+    def __init__(self, pairs: Iterable[tuple[str | None, str | None]], aliases: Mapping[str, str] | None = None,
+                 brand_aliases: Mapping[str, str] | None = None):
+        if brand_aliases is None:
+            brand_aliases = BRAND_ALIASES if aliases is None else {}
+        if aliases is None:
+            aliases = SYNONYMS
         uniq = sorted({((b or "").strip(), (g or "").strip()) for b, g in pairs})
         self.ingredients: set[str] = set()
         self._entry: dict[str, tuple[str, str]] = {}          # surface -> (key, kind)
@@ -156,13 +163,14 @@ class DrugNormalizer:
         for w, ks in sorted(firsts.items()):
             if len(ks) == 1 and w not in self._entry:        # ambiguous first words are not used
                 self._entry[w] = (next(iter(ks)), "brand")
-        for alias, target in sorted((ALIASES if aliases is None else aliases).items()):
-            alias, target = alias.lower().strip(), target.lower().strip()
-            hit = self._entry.get(target)
-            if alias in self._entry or hit is None or not _usable(alias):
-                continue
-            self._entry[alias] = (hit[0], "alias")
-            self._ings[(hit[0], "alias")] = self._ings[hit]
+        for kind, table in (("alias", aliases), ("brand_alias", brand_aliases)):
+            for alias, target in sorted(table.items()):
+                alias, target = alias.lower().strip(), target.lower().strip()
+                hit = self._entry.get(target)
+                if alias in self._entry or hit is None or not _usable(alias):
+                    continue
+                self._entry[alias] = (hit[0], kind)
+                self._ings[(hit[0], kind)] = self._ings[hit]
         # longest first, so "metformin hydrochloride" is taken before "metformin"
         self._order = sorted(self._entry, key=lambda s: (-len(s), s))
         self._runs = {s: frozenset(_RUNS.findall(s)) for s in self._order}
@@ -215,12 +223,18 @@ class DrugNormalizer:
         return _merge(mentions)
 
 
+PRODUCT_KINDS = frozenset({"brand", "brand_alias"})
+
+
 def _merge(mentions: list[DrugMention]) -> list[DrugMention]:
-    """One mention per key; a brand is dropped when the question also names its (single) ingredient."""
-    named = {m.ingredients for m in mentions if m.kind != "brand"}
+    """One mention per key. A brand (corpus brand or brand alias) is dropped when the question also names
+    every one of its ingredients: "Lopressor and metoprolol" -> metoprolol; "Entresto, sacubitril and
+    valsartan" -> sacubitril, valsartan. Two brands never cancel each other ("Lopressor vs Toprol-XL" stays
+    two drugs), and a combination brand stays when only some of its ingredients are named."""
+    named = {i for m in mentions if m.kind not in PRODUCT_KINDS for i in m.ingredients}
     out, seen = [], set()
     for m in mentions:
-        if m.key in seen or (m.kind == "brand" and m.ingredients in named):
+        if m.key in seen or (m.kind in PRODUCT_KINDS and set(m.ingredients) <= named):
             continue
         seen.add(m.key)
         out.append(m)

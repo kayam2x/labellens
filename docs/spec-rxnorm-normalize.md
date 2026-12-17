@@ -34,9 +34,18 @@ index. Fallback when no DB is found: each chunk name is treated as a generic nam
 - Brand: if its parts normalize to the label's ingredients it is a generic-style name and maps like one.
   Otherwise it is a brand: the brand name (and its canonical form, and its first word when that is 5+
   letters, unambiguous and not a stop word) map to the brand, which carries the label's ingredients.
-- Alias table (`drug_aliases.py`, curated, extensible): US brand names and abbreviations -> ingredient
-  (Glucophage -> metformin, HCTZ -> hydrochlorothiazide, vitamin K -> phytonadione). An alias is used only
-  when its ingredient is in the corpus and the alias is not already a corpus name.
+- Alias tables (`drug_aliases.py`, curated, extensible), used only when the ingredient is in the corpus
+  and the alias is not already a corpus name:
+  - `BRAND_ALIASES`: out-of-corpus US brand -> ingredient (Glucophage -> metformin, Toprol-XL ->
+    metoprolol). Kind `brand_alias`: a product name, so it merges like a brand.
+  - `SYNONYMS`: abbreviations and INN spellings of the ingredient itself (HCTZ, vitamin K, paracetamol).
+    Kind `alias`: reads like the ingredient.
+  - `DISTINCT_PRODUCT_BRANDS`: never aliased. A brand is left out when the same ingredient is sold as
+    another product with a different indication, route or non-interchangeable strength (Viagra vs Revatio,
+    Zometa vs Reclast, Proscar vs Propecia, Exjade vs Jadenu, Provera vs Depo-Provera, Lysteda vs
+    Cyklokapron, Medrol vs Solu-Medrol, Advil/Motrin, EpiPen, ...): mapping it to the ingredient would
+    answer one product's question from the other product's label. The scope gate still knows these names.
+  - No alias may be a lone salt, ion or common word: those surfaces are never matched (a test checks).
 - Never a standalone drug: names with no 3-letter word (`30`, `0.004%`), and common words that are also
   label names (air, oxygen, nitrogen, dextrose, sodium, potassium, calcium, anticoagulant, animal, ...).
   "Nitrous oxide" and "sodium chloride" as whole phrases still count.
@@ -46,16 +55,24 @@ Whole-word matches, longest first, no overlaps, returned in query order. Each me
 - ingredient or alias -> the canonical ingredient (`metformin`): all labels of that ingredient.
 - brand -> the brand name (`lopressor`, `zituvimet`): only that brand's label, as before. A combination
   brand carries all its ingredients.
-Merge rule: a brand mention is dropped when an ingredient mention in the same query has the same
-ingredient set ("Lopressor and metoprolol" -> `metoprolol`). Two brands of one ingredient stay two drugs
-("Orfadin vs Nityr"), and a combination never merges with a single ingredient ("Zituvimet vs metformin").
+Merge rule: a brand or brand-alias mention is dropped when ingredient or synonym mentions in the same
+query name all of its ingredients ("Lopressor and metoprolol" -> `metoprolol`; "Entresto, sacubitril and
+valsartan" -> `sacubitril`, `valsartan`, the same as "sacubitril and valsartan" alone). Two brands of one
+ingredient stay two drugs, whether in the corpus or aliased ("Orfadin vs Nityr"; "Lopressor vs Toprol-XL"
+-> `lopressor`, `metoprolol`), and a combination stays when only some of its ingredients are named
+("Zituvimet vs metformin", "Entresto and valsartan").
 
 `ParsedQuery.drugs` is the list of filter keys (lowercase); new fields `mentions` and `ingredients`.
 Routing, drug boost and fan-out read `drugs` exactly as before.
 
 ## Known limits
-- The scope gate (answer/scope.py) is unchanged: a question naming only an alias ("Glucophage") is still
-  refused there when no retrieved text contains the word. Retrieval now finds the metformin labels.
+- The scope gate (answer/scope.py) checks every known brand word (`BRAND_ALIASES` and
+  `DISTINCT_PRODUCT_BRANDS`) in any case, not only capitalized words: "what is the max viagra dose" is
+  refused unless the brand is a corpus label name (brand/generic columns; general label vocabulary does
+  not count) or the retrieved text contains it. So a question naming only a brand alias ("glucophage",
+  "Glucophage") is refused there when no retrieved text names it, though retrieval finds the metformin
+  labels. Residual gap: a retrieved label that names the brand in passing (an interaction warning such as
+  "do not use with VIAGRA") lets the question through.
 - `build_mask` still matches by substring in both directions (core.py, not changed here).
 - Single-word gases (Air, Oxygen, Nitrogen) lose the drug boost when named alone.
 - Retrieval eval numbers will move; a tune-split replay is needed before a PR. No eval was run here.

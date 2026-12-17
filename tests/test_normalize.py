@@ -14,9 +14,10 @@ import pytest
 
 os.environ.setdefault("LABELLENS_MODELS", "fake")
 
-from labellens.retrieve.drug_aliases import ALIASES  # noqa: E402
-from labellens.retrieve.normalize import (DrugNormalizer, canonical_ingredient,  # noqa: E402
-                                          ingredients_of)
+from labellens.retrieve.drug_aliases import (ALIASES, BRAND_ALIASES,  # noqa: E402
+                                             DISTINCT_PRODUCT_BRANDS, SYNONYMS)
+from labellens.retrieve.normalize import (DrugNormalizer, _usable,  # noqa: E402
+                                          canonical_ingredient, ingredients_of)
 
 # (brand, generic) exactly as stored in labels(brand, generic) of the real corpus.
 REAL_PAIRS = [
@@ -188,6 +189,21 @@ def test_two_brands_of_one_ingredient_stay_two_drugs(norm):
 
 def test_combination_brand_never_merges_with_a_single_ingredient(norm):
     assert keys(norm, "Zituvimet versus metformin: lactic acidosis") == ["zituvimet", "metformin"]
+    assert keys(norm, "Entresto and valsartan: hyperkalemia") == ["entresto", "valsartan"]
+
+
+def test_combination_brand_with_all_its_ingredients_is_not_counted_three_times(norm):
+    # Critic nit 2: "Entresto, sacubitril and valsartan" was 3 drugs (brand + both ingredients).
+    assert keys(norm, "Entresto, sacubitril and valsartan: angioedema") == ["sacubitril", "valsartan"]
+    assert keys(norm, "sacubitril and valsartan (Entresto) angioedema") == ["sacubitril", "valsartan"]
+    assert keys(norm, "Zituvimet, sitagliptin and metformin") == ["sitagliptin", "metformin"]
+
+
+def test_two_brands_of_one_ingredient_stay_two_drugs_even_when_one_is_an_alias(norm):
+    # Critic nit 3: Toprol-XL (brand alias -> metoprolol) used to cancel Lopressor as if it were the ingredient.
+    ms = norm.find("Lopressor vs Toprol-XL: which mentions abrupt cessation?")
+    assert [(m.key, m.kind) for m in ms] == [("lopressor", "brand"), ("metoprolol", "brand_alias")]
+    assert keys(norm, "Toprol-XL and metoprolol tartrate") == ["metoprolol"]
 
 
 def test_brand_first_word_and_form_words(norm):
@@ -224,7 +240,9 @@ def test_multi_drug_queries_keep_query_order(norm, q, want):
 ])
 def test_aliases_map_to_corpus_ingredients(norm, q, want):
     assert keys(norm, q) == want
-    assert all(m.kind == "alias" for m in norm.find(q) if m.surface.lower() in {"glucophage", "hctz", "vitamin k"})
+    kinds = {m.surface.lower(): m.kind for m in norm.find(q)}
+    assert all(kinds[s] == "alias" for s in ("hctz", "vitamin k") if s in kinds)
+    assert all(kinds[s] == "brand_alias" for s in ("glucophage", "toprol-xl") if s in kinds)
 
 
 def test_alias_to_an_ingredient_not_in_the_corpus_is_ignored(norm):
@@ -239,9 +257,40 @@ def test_corpus_names_win_over_aliases_and_the_table_is_extensible():
 
 
 def test_alias_table_is_lowercase_and_points_at_canonical_ingredients():
-    for alias, ingredient in ALIASES.items():
+    for alias, ingredient in {**ALIASES, **DISTINCT_PRODUCT_BRANDS}.items():
         assert alias == alias.lower().strip() and ingredient == ingredient.lower().strip()
         assert canonical_ingredient(ingredient) == ingredient, (alias, ingredient)
+
+
+def test_alias_tables_are_disjoint_and_have_no_dead_entries():
+    assert not set(BRAND_ALIASES) & set(SYNONYMS)
+    assert not set(DISTINCT_PRODUCT_BRANDS) & set(ALIASES)
+    # Critic nit 4: "lithium" -> lithium carbonate could never match (lithium is an ion word).
+    assert "lithium" not in ALIASES
+    assert [a for a in ALIASES if not _usable(a)] == []
+
+
+# Critic blocker 1: a brand that names one product must not resolve to another product of the same
+# ingredient (Viagra -> sildenafil -> the Revatio PAH label, with PAH dosing).
+@pytest.mark.parametrize("brand,other", [
+    ("viagra", "revatio"), ("zometa", "reclast"), ("proscar", "propecia"), ("exjade", "jadenu"),
+    ("provera", "depo-provera"), ("lysteda", "cyklokapron"), ("medrol", "solu-medrol"), ("advil", "motrin"),
+    ("aleve", "naprosyn"),
+])
+def test_distinct_product_brand_pairs_are_not_aliases(brand, other):
+    assert brand in DISTINCT_PRODUCT_BRANDS and other in DISTINCT_PRODUCT_BRANDS
+    assert brand not in ALIASES and other not in ALIASES
+
+
+@pytest.mark.parametrize("q", [
+    "what is the max viagra dose", "Viagra dosing", "VIAGRA and nitrates", "max dose of viagra",
+])
+def test_lowercase_viagra_does_not_resolve_to_a_revatio_only_corpus(q):
+    n = DrugNormalizer(REAL_PAIRS + [("REVATIO", "SILDENAFIL CITRATE"), ("Reclast", "ZOLEDRONIC ACID")])
+    assert "sildenafil" in n.ingredients
+    assert keys(n, q) == []
+    assert keys(n, "zometa dosing in renal impairment") == []
+    assert keys(n, "revatio dosing") == ["revatio"]       # the corpus brand itself still works
 
 
 # ---------------- unknown drugs and non-drug terms: never over-normalize ----------------
