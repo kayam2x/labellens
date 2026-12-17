@@ -5,6 +5,8 @@ Two failure modes the eval found (7B run, held-out unanswerable questions):
     model answered from general knowledge and attached unrelated citations.
   * "What is the maximum daily dose of Zentrovix?" -- a drug that is not in the corpus; the model
     mapped it to a different drug and the citation check passed.
+  * "What is the max viagra dose?" -- a distinct-product brand, in any case, that is not a label in the
+    corpus; retrieval can find another product of the same ingredient (Revatio), whose dosing differs.
 Both are decided from the question and the retrieved text, not from model output.
 """
 from __future__ import annotations
@@ -15,6 +17,8 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
+
+from labellens.retrieve.drug_aliases import BRAND_ALIASES, DISTINCT_BRAND_WORDS
 
 _COUNTRIES = (
     r"Canada|Mexico|United Kingdom|Britain|England|Scotland|Wales|Ireland|Europe|Germany|France|Spain|"
@@ -36,6 +40,12 @@ _ABROAD_RE = re.compile(r"\b(?:overseas|abroad|internationally|outside (?:of )?t
 _CAP_RE = re.compile(r"(?<![.?!]\s)(?<!^)\b([A-Z][a-z]{4,})\b")
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z\-]+")
 _TEXT_WORD_RE = re.compile(r"[A-Za-z][A-Za-z\-]{4,}")
+
+
+def _words(text: str) -> set[str]:
+    """Whole words, lowercased. A hyphen-joined name is one word: "Depo-Provera" is "depo-provera", so it
+    never counts as "provera", and "specialist" never counts as "cialis"."""
+    return {w.strip("-").lower() for w in _WORD_RE.findall(text or "")} - {""}
 COMMON_MIN_LABELS = 3   # a word in the running text of >= this many labels is general label vocabulary
 # "dose of X", "side effects of X", "is X safe": the slot names the drug. Deliberately not "X dose"/"dose for X":
 # adjectives and populations ("daily dose", "dosage for children") sit in those positions.
@@ -60,8 +70,19 @@ class ScopeResult:
 
 
 class ScopeGate:
-    def __init__(self, known_words: set[str]):
+    """known_words: every word that is not an unknown drug name (label names, section titles, common label
+    vocabulary). drug_names: words of the corpus's brand/generic names only (default: known_words).
+
+    A distinct-product brand (drug_aliases.DISTINCT_BRAND_WORDS: Viagra, Zometa, Provera, ...) is refused in
+    any case unless it is one of drug_names or a whole word of the retrieved text: general label vocabulary
+    does not count, since a brand named in passing in other labels' text ("do not use with VIAGRA") is not
+    that label. A single-product brand alias (drug_aliases.BRAND_ALIASES: Glucophage, Lipitor, Toprol-XL)
+    passes when every word of its ingredient is in the retrieved text, i.e. that ingredient's label was
+    retrieved; otherwise it is checked like any other word."""
+
+    def __init__(self, known_words: set[str], drug_names: set[str] | None = None):
         self.known = {w.lower() for w in known_words}
+        self.names = self.known if drug_names is None else {w.lower() for w in drug_names}
 
     @classmethod
     def from_db(cls, db_path: str | os.PathLike) -> "ScopeGate | None":
@@ -74,6 +95,7 @@ class ScopeGate:
             for b, g in con.execute("SELECT brand, generic FROM labels"):
                 for v in (b, g):
                     words.update(w.lower() for w in _WORD_RE.findall(v or ""))
+            names = set(words)
             # label-section vocabulary ("Adverse Reactions", "How Supplied") is not a drug name
             for (t,) in con.execute("SELECT DISTINCT title FROM sections"):
                 words.update(w.lower() for w in _WORD_RE.findall(t or ""))
@@ -86,7 +108,7 @@ class ScopeGate:
             words.update(w for w, n in df.items() if n >= COMMON_MIN_LABELS)
         finally:
             con.close()
-        return cls(words)
+        return cls(words, names)
 
     @classmethod
     def from_env(cls) -> "ScopeGate | None":
@@ -107,14 +129,26 @@ class ScopeGate:
         if m:
             return ScopeResult("outside_jurisdiction", m.group(0), JURISDICTION_TEXT.format(place=ABROAD_PLACE))
         blob = " ".join(chunk_texts).lower()
+        text_words = _words(blob)
+        aliased: set[str] = set()   # brand aliases whose ingredient's label was retrieved
+        for tok in _WORD_RE.findall(q):
+            low = tok.strip("-").lower()
+            # distinct-product brands in any case ("viagra", "Zometa", "PROVERA"): whole words only
+            if low in DISTINCT_BRAND_WORDS and low not in self.names and low not in text_words:
+                return ScopeResult("unknown_drug", tok, UNKNOWN_DRUG_TEXT.format(name=tok))
+            ing = BRAND_ALIASES.get(low)
+            if ing and _words(ing) <= text_words:
+                aliased.add(low)
         for rx in _DRUG_SLOTS:   # lowercase or misspelled drug names ("warfrin", "zentrovix")
             for m in rx.finditer(q):
                 tok = m.group(1)
+                if tok.lower() in aliased:
+                    continue
                 if tok.lower() not in self.known and tok.lower() not in blob:
                     return ScopeResult("unknown_drug", tok, UNKNOWN_DRUG_TEXT.format(name=tok))
         for tok in _CAP_RE.findall(q):
             low = tok.lower()
-            if low in self.known or low in blob:
+            if low in self.known or low in blob or low in aliased:
                 continue
             return ScopeResult("unknown_drug", tok, UNKNOWN_DRUG_TEXT.format(name=tok))
         return None
