@@ -124,7 +124,7 @@ export const STAGES: Stage[] = [
     ],
     code: { file: "src/labellens/answer/pipeline.py", line: 73, symbol: "def retrieval_ok" },
     also: [
-      { file: "src/labellens/answer/scope.py", line: 62, symbol: "class ScopeGate" },
+      { file: "src/labellens/answer/scope.py", line: 72, symbol: "class ScopeGate" },
       { file: "src/labellens/answer/pipeline.py", line: 118, symbol: "vr.drop_rate > self.max_drop_rate" },
     ],
   },
