@@ -55,6 +55,16 @@ export function stripChunkHeader(span: string): string {
   return m ? span.slice(m[0].length) : span;
 }
 
+const isWordCh = (ch?: string): boolean => !!ch && /[\p{L}\p{N}_]/u.test(ch);
+const isDigit = (ch?: string): boolean => !!ch && /\d/.test(ch);
+/** True when a cut between s[k-1] and s[k] would split a number: 2|.5, 2.|5, 1|,000. A sentence-ending "2. Next" is not one. */
+const cutsNumber = (s: string, k: number): boolean =>
+  (isDigit(s[k - 1]) && /[.,]/.test(s[k] ?? "") && isDigit(s[k + 1])) ||
+  (/[.,]/.test(s[k - 1] ?? "") && isDigit(s[k]) && isDigit(s[k - 2]));
+
+/** Shortest prefix the fallback may highlight. 40, not 12: short phrases repeat in long labels (spec rule 3). */
+const MIN_PREFIX = 40;
+
 /** Locate a cited span inside section text, tolerant to whitespace and the chunk header. */
 export function locateSpan(text: string, span: string): { start: number; end: number } | null {
   if (!span || !text) return null;
@@ -70,15 +80,52 @@ export function locateSpan(text: string, span: string): { start: number; end: nu
     if (/\s/.test(ch)) { if (norm.endsWith(" ") || !norm) continue; norm += " "; map.push(i); }
     else { norm += ch.toLowerCase(); map.push(i); }
   }
+  const at = (j: number, len: number) => ({ start: map[j], end: map[j + len - 1] + 1 });
   for (const c of candidates) {
     const n = c.replace(/\s+/g, " ").trim().toLowerCase();
-    for (const probe of [n, n.slice(0, 80)]) {
-      if (probe.length < 12) continue;
-      const j = norm.indexOf(probe);
-      if (j >= 0) return { start: map[j], end: map[j + probe.length - 1] + 1 };
+    if (n.length >= 12) {
+      const j = norm.indexOf(n);
+      if (j >= 0) return at(j, n.length);
+    }
+  }
+  // prefix fallback: never highlight past the cited text. Use whole words of the span only, and only where the
+  // label also ends a word, so "hypo|tension" can't light up "hypothyroidism".
+  for (const c of candidates) {
+    const n = c.replace(/\s+/g, " ").trim().toLowerCase();
+    if (n.length <= 80) continue;
+    let k = 80;
+    while (k >= MIN_PREFIX) {
+      while (k > 0 && ((isWordCh(n[k - 1]) && isWordCh(n[k])) || cutsNumber(n, k))) k--;   // back off to a whole-word (and whole-number) end in the span
+      const p = n.slice(0, k).trimEnd();
+      if (p.length < MIN_PREFIX) break;
+      for (let j = norm.indexOf(p); j >= 0; j = norm.indexOf(p, j + 1)) {
+        const e = j + p.length;
+        if ((!isWordCh(p[p.length - 1]) || !isWordCh(norm[e])) && !cutsNumber(norm, e)) return at(j, p.length);
+      }
+      k = p.length - 1;   // the label continues this word everywhere: drop it and try one word shorter
     }
   }
   return null;
+}
+
+/** True when a loaded label is the exact label version a citation points at. */
+export function docMatchesCitation<D extends { set_id: string; version: string | number }>(
+  doc: D | null | undefined,
+  c: { set_id: string; version: string | number },
+): doc is D {
+  return !!doc && doc.set_id === c.set_id && String(doc.version) === String(c.version);
+}
+
+/** The label section a citation points at. Only from the doc of the same set_id and version (a stale doc from the previous
+ *  chip is never used); when a label has several sections with that code or title, the one that contains the cited span. */
+export function pickSection<S extends { loinc_code: string; title: string; text: string }>(
+  doc: { set_id: string; version: string | number; sections: S[] } | null | undefined,
+  c: { set_id: string; version: string | number; section: string; span: string },
+): S | null {
+  if (!docMatchesCitation(doc, c)) return null;
+  const want = c.section.toLowerCase();
+  const same = doc.sections.filter((s) => s.loinc_code === c.section || s.title.toLowerCase() === want);
+  return same.find((s) => locateSpan(s.text, c.span)) ?? same[0] ?? null;
 }
 
 /** Normalize diff `versions` (string[] from the API, objects from mocks). */

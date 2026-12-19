@@ -47,7 +47,18 @@ Embedder, reranker and LLM all run locally (sentence-transformers + Ollama). Cos
 - *Cost:* a 3B model on CPU is slow (p50 81 s per full answer) and weak at following a strict citation format. The LLM is behind an interface (`LABELLENS_LLM=ollama:<model>` or `stub`), so moving to a 7B model or a hosted model only changes config.
 
 ### Lexical citation verifier
-The default verifier checks content-word overlap between the sentence and the cited chunk, and requires every number in the sentence to appear in the source. Numbers matter most for dosing, and a hallucinated "20 mg" should never pass. An NLI verifier is available (`LABELLENS_VERIFIER=nli`) but it adds a 280 MB model.
+The default verifier checks content-word overlap between the sentence and the cited chunk, and requires every number in the sentence to appear in the source. Numbers matter most for dosing, and a hallucinated "20 mg" should never pass. `LABELLENS_VERIFIER` selects the mode: `lexical` (default, also when unset), `hybrid`, or `nli`. The deployed default stays `lexical`. The scorer is resolved once when `Answerer` is built, so a model is never reloaded per request, and the NLI code is only imported when `hybrid` or `nli` is asked for.
+
+- *`hybrid`:* Stage 2 NLI plumbing behind the Stage 1 rule layer. Stage 1 is the lexical scorer above (quantities, negation, direction, content-word overlap) and runs on every sentence. Stage 2 (`answer/nli.py`, `HybridScorer`) runs only on sentences Stage 1 passed or found ambiguous. A Stage 1 veto, a "not mentioned in the sources" gap sentence, or a clearly low-overlap sentence never reaches the NLI model, and an NLI contradiction vetoes a sentence Stage 1 passed. It uses the same `LABELLENS_SUPPORT_THRESHOLD` (0.6) as `lexical`.
+- *`nli`:* NLI only, no rule layer, with its own 0.5 threshold. `hybrid` and `nli` both need `sentence-transformers` and load a local cross-encoder (default `cross-encoder/nli-deberta-v3-xsmall`, set by `LABELLENS_NLI_MODEL`).
+- *Not yet measured:* real NLI quality is unmeasured until the v2 tune replay. With `LABELLENS_MODELS=fake` the NLI backend is a deterministic stand-in (`FakeNLI`) that tests use, so passing tests say nothing about NLI accuracy. Until that replay, `hybrid` is plumbing, not a result.
+
+### Offline drug-name normalization
+Questions name drugs as brands, salt forms or mixed case ("Glucophage", "metformin HCl"). `retrieve/normalize.py` (`DrugNormalizer`, called from `parse_query` in `retrieve/query.py`) maps these to a canonical ingredient and a filter key. It is deterministic and offline: no network call and no model. The dictionary is built from the indexed labels' (brand, generic) pairs plus a curated table in `retrieve/drug_aliases.py`. Spec: `docs/spec-rxnorm-normalize.md`.
+
+The scope gate (`answer/scope.py`, `ScopeGate.check`) uses the same alias table. A known brand alias, in any case ("max xarelto dose"), is refused as an unknown drug when its ingredient's label was not retrieved (and the alias is not itself an indexed drug name or present in the retrieved text). A brand alias passes when its ingredient's label was retrieved.
+
+Tune-split retrieval replay, `evals/replay_rxnorm_tune.json`: recall@8 unchanged on hybrid_rerank, n=13, MRR -0.038 from one combination question.
 
 ## Failure modes found and fixed
 

@@ -271,3 +271,19 @@ def test_section_gate_still_refuses_when_section_not_retrieved():
     llm = SeqByChunks()
     r = Answerer(llm=llm, retrieve_fn=lambda q, **k: [other]).ask("What are the contraindications for warfarin?")
     assert r["abstained"] and r["abstain_reason"] == "section_mismatch" and llm.n == 1
+
+
+def test_every_citation_span_is_its_own_supporting_sentence():
+    # Issue #1: a citation that passes but is not the sentence's best source got the chunk's
+    # first 240 chars as its span (wrong sentence highlighted, cut mid-word).
+    pre = ("Hypersensitivity reactions have been reported with this product in a small number of patients "
+           "during postmarketing use and in controlled trials of hypertension treatment. ")
+    claim = "Lisinopril is contraindicated in patients with a history of angioedema related to previous ACE inhibitor treatment."
+    chunks = [Chunk(text=claim[:-1] + " and in hereditary angioedema.", set_id="combo", version="1",
+                    section="34070-3", drug_names=["lisinopril and hydrochlorothiazide"], score=1.0),
+              Chunk(text=pre + claim, set_id="lisinopril", version="2", section="34070-3",
+                    drug_names=["lisinopril"], score=1.0)]
+    r = Answerer(llm=FixedLLM(claim[:-1] + " [1][2]."), retrieve_fn=lambda q, **k: chunks).ask("lisinopril contraindications")
+    by_n = {c["n"]: c for c in r["citations"]}
+    assert by_n[2]["set_id"] == "lisinopril"
+    assert by_n[2]["span"] == claim
