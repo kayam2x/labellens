@@ -2,10 +2,12 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue) ![python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue) ![tests: make test, offline](https://img.shields.io/badge/tests-make%20test%20(offline)-blue) ![status: research prototype](https://img.shields.io/badge/status-research%20prototype-orange)
 
-**Ask a question about a prescription drug. Get an answer where every sentence cites the exact FDA label section and version it came from, or a plain "not found in the labels".**
+**Ask a question about a prescription drug. Get an answer where every sentence cites the exact US FDA label section and version it came from, or a plain "not found in the labels".**
 
 > **Research prototype. Not medical advice. Not for clinical decisions. Answers come only from FDA labels, with citations.**
 > Answers can be wrong or out of date. Not affiliated with or endorsed by the FDA. Check the official label and ask a clinician or pharmacist.
+
+Pharmacist or clinical researcher feedback: open a GitHub issue or email kayam2x@gmail.com.
 
 ![LabelLens answering a drug-label question with a highlighted citation](docs/demo.gif)
 
