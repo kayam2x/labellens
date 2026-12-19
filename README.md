@@ -9,6 +9,10 @@
 
 Pharmacist or clinical researcher feedback: open a GitHub issue or email kayam2x@gmail.com.
 
+![LabelLens web UI. Top: a metformin starting-dose answer with citation chips to the Dosage and Administration label section and version, and the cited sentence highlighted in the source panel. Bottom: a plain "Not found in the labels" refusal.](docs/assets/labellens-demo.png)
+
+*A nonclinical research prototype over US FDA drug labels: one cited answer (top) and one refusal (bottom), captured from the local UI.*
+
 ![LabelLens answering a drug-label question with a highlighted citation](docs/demo.gif)
 
 **Try the interactive architecture:** [kayam2x.github.io/labellens/architecture](https://kayam2x.github.io/labellens/architecture/)
