@@ -122,3 +122,20 @@ def test_brand_alias_without_its_ingredient_label_is_checked_as_before(q):
 def test_distinct_product_brands_are_still_refused_with_the_other_products_label(q, text, brand):
     r = PAH_GATE.check(q, text)
     assert r is not None and r.reason == "unknown_drug" and r.detail.lower() == brand
+
+
+# Critic nit 1: a known single-product brand alias in any case is refused when neither its ingredient's label
+# is retrieved, nor it is a corpus name, nor a whole word of the retrieved text.
+@pytest.mark.parametrize("q,brand", [
+    ("max xarelto dose", "xarelto"),
+    ("max coumadin dose", "coumadin"),
+    ("Lipitor max dose?", "lipitor"),
+])
+def test_known_brand_alias_in_any_case_is_refused_against_unrelated_text(q, brand):
+    r = PAH_GATE.check(q, REVATIO)
+    assert r is not None and r.reason == "unknown_drug" and r.detail.lower() == brand
+
+
+def test_brand_alias_still_passes_via_corpus_name_or_whole_word_in_text():
+    assert GATE.check("max coumadin dose", REVATIO) is None                      # corpus name
+    assert PAH_GATE.check("max xarelto dose", ["XARELTO 20 mg once daily."]) is None   # whole word in text
