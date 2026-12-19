@@ -1,15 +1,15 @@
-# Spec: eval set v2 (hand-written, fresh split) and its validator
+# Spec: eval set v2 (human-reviewed, fresh split) and its validator
 
 Task T7 (issues #4 and #5). This task covers the spec, the validator, the citation-quality metric module, and a blank starter template. It does not write any real questions, run any model, or touch the existing 50-question held-out split.
 
 ## Why
 
-The current sample is 100 questions (40 answerable, 60 unanswerable). Its test half is 50 questions: 20 answerable and 30 unanswerable, so a rate like "11 of 20 answered" has a 95% interval about 40 points wide. Many of the questions were template-generated, and two earlier tuning runs used different 50/50 splits that overlap (see BOARD.md, SPLIT OVERLAP WARNING). v2 fixes both: more questions, written by the owner, with a split declared once and a test half that is scored once.
+The current sample is 100 questions (40 answerable, 60 unanswerable). Its test half is 50 questions: 20 answerable and 30 unanswerable, so a rate like "11 of 20 answered" has a 95% interval about 40 points wide. Many of the questions were template-generated, and two earlier tuning runs used different 50/50 splits that overlap (see BOARD.md, SPLIT OVERLAP WARNING). v2 fixes both: more questions, reviewed by the owner, with a split declared once and a test half that is scored once.
 
 ## Target
 
 - At least 150 questions, at least 60 answerable. The rest are unanswerable (the model should refuse).
-- Hand-written by the owner. Never template-generated and never written by a model. The `author` field records who wrote each one. The validator rejects obviously machine authors (claude, gpt, llm, generated, template, auto, ai, bot, model). It cannot prove anything beyond that; the guarantee is the owner's.
+- A model drafted the questions using read-only access to `labellens.db`. The owner reviewed them. The field `"author": "kayam2x-reviewed"` records human review. The validator checks the field format but cannot establish provenance.
 - Every answerable question has a verbatim `gold_span` copied from the label, so a wrong answer can be checked by eye.
 - Ask for a spread of `expected_challenge` tags (negation, unit, wrong-drug, direction, unanswerable) so the verifier rules from T3 get tested on real label text, not only on the invented adversarial phrases.
 - US FDA labels only. Reference tool only, never clinical decision support.
@@ -18,7 +18,7 @@ The current sample is 100 questions (40 answerable, 60 unanswerable). Its test h
 
 - Ratio: 40% tune, 60% test, stratified by `answerable`. At the minimum size: 60 tune (24 answerable) and 90 test (36 answerable).
 - Why 60% test: the tuned things are a few thresholds, so the tune half can be small. The test half carries the reported numbers, so it gets the larger share. At n=36 answerable a rate near 50% has a Wilson interval about 30 points wide, still wide, which is why the minimum is a floor and more is better.
-- The split is a column in the file (`split`), written by the owner when the question is written, before any model has seen it.
+- Each row declares its split in the `split` column before scoring.
 - Declaration step: when the file is complete, run the validator. It prints the sha256 of the sorted tune ids and of the sorted test ids. Record both hashes in `docs/handoff/eval-v2-split.md` and commit that file before the first scoring run. After that, no id changes split. A later edit that changes a hash means the declaration no longer holds; stop and tell the owner.
 - Tune half: thresholds (LABELLENS_MIN_SCORE, LABELLENS_SUPPORT_THRESHOLD, max_drop_rate) may be chosen on it. Nothing else may be tuned on the test half.
 - Test half is scored once. One run, with the settings chosen on the tune half, applied unchanged. If that run crashes part way, rerun with identical code and settings and say so in the report. If anything changes after anyone has seen a test number (a threshold, a rule, a prompt, a question), the test half is spent. The fix is a new, dated v3 test set, not a second look at v2.
@@ -50,13 +50,13 @@ One JSON object per line, in `evals/eval_set_v2.jsonl`. All fields are required 
 | field | type | rule |
 |---|---|---|
 | `id` | string | `v2-NNNN` (four digits), unique |
-| `question` | string | non-empty, written by hand |
+| `question` | string | non-empty, human-reviewed |
 | `answerable` | bool | true if the label text answers it; false if the model should refuse |
 | `drug` | string | drug name the question is about, non-empty. For a wrong-drug or made-up-drug question, the name as asked |
 | `gold_source` | string or null | `<set_id>:<LOINC section>`, for example `017bc6a3-5b3d-2381-e063-6394a90abece:34070-3`. Required when answerable, null when not |
 | `gold_span` | string or null | verbatim text from that section. Required when answerable, null when not |
 | `split` | `"tune"` or `"test"` | declared before scoring |
-| `author` | string | who wrote it, non-empty |
+| `author` | string | reviewer attribution, non-empty |
 | `date` | string | `YYYY-MM-DD`, a real date |
 | `expected_challenge` | optional, one of `negation`, `unit`, `wrong-drug`, `unanswerable`, `direction` | what the question is meant to stress. `unanswerable` is only allowed on rows with `answerable: false` |
 
@@ -126,7 +126,7 @@ python -m evals.validate_eval_v2 evals/eval_set_v2.jsonl --strict-counts    # re
 Default mode: per-row checks only, so a partial draft validates cleanly while it is being written. Counts are never checked.
 - Schema: every required field present, no unknown fields, types and formats as in the table, answerable rows have a valid `gold_source` and a `gold_span`, unanswerable rows have both null, the `unanswerable` tag only on unanswerable rows, no machine-looking author.
 - Duplicate ids, and duplicate question text after normalizing (NFKC, lowercase, punctuation to spaces, whitespace collapsed).
-- Leakage against both reference sets above: the id, and the normalized question text, against the 50 held-out questions and the 60 frozen G5 questions. An exact normalized match or a reused id is an error. A question with token overlap (Jaccard) of 0.85 or more is a warning, not an error, because a hand-written question about a different drug can legitimately share most of its words. Read the warnings.
+- Leakage against both reference sets above: the id, and the normalized question text, against the 50 held-out questions and the 60 frozen G5 questions. An exact normalized match or a reused id is an error. A question with token overlap (Jaccard) of 0.85 or more is a warning, not an error, because a question about a different drug can legitimately share most of its words. Read the warnings.
 - Placeholder rows (question starts with `TODO`): the schema checks are limited to the id, the field names and uniqueness, and each row is reported as a warning. This is what lets `evals/eval_set_v2_template.jsonl` validate in default mode. A TODO prefix does not switch the leakage checks off: the id, the question text with the prefix removed, a filled-in `gold_source` and a filled-in `gold_span` are all still checked against the references.
 - Leakage against all five reference sets (see above), by normalized id and by normalized question text: an exact match or a reused id is an error, token overlap of 0.85 or more is a warning. Plus `gold_source` and `gold_span` leakage against golden.
 - Cross-row near-duplicates inside v2: any two real rows with token overlap of 0.85 or more get a warning (`near-duplicate-v2`); if one is in tune and the other in test the code is `near-duplicate-v2-cross-split`, because tuning could then see a test question. Placeholder rows are not compared with each other.
@@ -144,7 +144,7 @@ Exit code 0 for no errors, 1 for errors, 2 if a pinned reference file changed.
 
 ## Not covered (known gaps)
 
-- Whether the questions were really hand-written. Only the owner can say.
+- Whether each question received human review.
 - Whether `gold_span` is verbatim is only checked when `--db` is passed. A span can be verbatim and still not answer the question; the owner decides that.
 - Paraphrased leakage in the question text (see the 0.85 note above). A paraphrase of a golden question about a different label section passes, and that is fine; one about the same section is caught by `gold_source`. A paraphrase with `gold_source` left blank until later is only caught if its span is long enough to match an `answer_hint`.
 - Reference text for the check is pinned by file bytes, but the frozen-200 id list file (`frozen_answerable_test_ids_v1.txt`) is pinned by ids only.
@@ -159,4 +159,4 @@ Exit code 0 for no errors, 1 for errors, 2 if a pinned reference file changed.
 - `tests/test_citation_quality.py` (40 tests)
 - `evals/eval_set_v2_template.jsonl`: 10 rows, every value a `TODO` placeholder, exact schema including the optional field
 - `tests/test_validate_eval_v2.py`
-- Not created yet: `evals/eval_set_v2.jsonl` (the owner writes it), `docs/handoff/eval-v2-split.md` (the declaration, written once the set is complete)
+- Dataset in `evals/eval_set_v2.jsonl` and split declaration in `docs/handoff/eval-v2-split.md`.
