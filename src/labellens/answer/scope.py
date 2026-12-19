@@ -139,6 +139,9 @@ class ScopeGate:
             ing = BRAND_ALIASES.get(low)
             if ing and _words(ing) <= text_words:
                 aliased.add(low)
+            elif ing and low not in self.names and low not in text_words:
+                # known brand alias in any case ("max xarelto dose") whose ingredient label was not retrieved
+                return ScopeResult("unknown_drug", tok, UNKNOWN_DRUG_TEXT.format(name=tok))
         for rx in _DRUG_SLOTS:   # lowercase or misspelled drug names ("warfrin", "zentrovix")
             for m in rx.finditer(q):
                 tok = m.group(1)
